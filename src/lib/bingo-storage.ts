@@ -106,32 +106,30 @@ export const createBoard = async (data: BingoBoardFormData, year: number): Promi
 
 export const updatePrediction = async (
   predictionId: string,
-  text: string
+  text: string,
+  passwordHash: string
 ): Promise<boolean> => {
-  const { error } = await supabase
-    .from('bingo_predictions')
-    .update({ text })
-    .eq('id', predictionId);
+  const { data, error } = await supabase.rpc('update_prediction_with_password', {
+    p_prediction_id: predictionId,
+    p_text: text,
+    p_password_hash: passwordHash,
+  });
 
   if (error) {
     console.error('Error updating prediction:', error);
     return false;
   }
 
-  return true;
+  return data === true;
 };
 
 export const updatePredictions = async (
-  predictions: { id: string; text: string }[]
+  predictions: { id: string; text: string }[],
+  passwordHash: string
 ): Promise<boolean> => {
   for (const pred of predictions) {
-    const { error } = await supabase
-      .from('bingo_predictions')
-      .update({ text: pred.text })
-      .eq('id', pred.id);
-
-    if (error) {
-      console.error('Error updating prediction:', error);
+    const success = await updatePrediction(pred.id, pred.text, passwordHash);
+    if (!success) {
       return false;
     }
   }
@@ -140,19 +138,21 @@ export const updatePredictions = async (
 
 export const togglePredictionCorrect = async (
   predictionId: string,
-  isCorrect: boolean
+  isCorrect: boolean,
+  passwordHash: string
 ): Promise<boolean> => {
-  const { error } = await supabase
-    .from('bingo_predictions')
-    .update({ is_correct: isCorrect })
-    .eq('id', predictionId);
+  const { data, error } = await supabase.rpc('toggle_prediction_correct_with_password', {
+    p_prediction_id: predictionId,
+    p_is_correct: isCorrect,
+    p_password_hash: passwordHash,
+  });
 
   if (error) {
     console.error('Error toggling prediction:', error);
     return false;
   }
 
-  return true;
+  return data === true;
 };
 
 export const verifyPassword = (board: BingoBoard, password: string): boolean => {

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getBoardById, updatePredictions, verifyPassword } from "@/lib/bingo-storage";
+import { getBoardById, updatePredictions, verifyPassword, hashPassword } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Save, Grid3X3, Sparkles, Lock } from "lucide-react";
@@ -21,6 +21,7 @@ const BoardEdit = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
+  const [passwordHash, setPasswordHash] = useState("");
   const [passwordError, setPasswordError] = useState(false);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ const BoardEdit = () => {
         const statePassword = (location.state as { password?: string })?.password;
         if (statePassword && verifyPassword(loadedBoard, statePassword)) {
           setIsAuthenticated(true);
+          setPasswordHash(hashPassword(statePassword));
         }
       }
       setIsLoading(false);
@@ -48,6 +50,7 @@ const BoardEdit = () => {
     e.preventDefault();
     if (board && verifyPassword(board, password)) {
       setIsAuthenticated(true);
+      setPasswordHash(hashPassword(password));
       setPasswordError(false);
     } else {
       setPasswordError(true);
@@ -68,7 +71,7 @@ const BoardEdit = () => {
       text: p.text,
     }));
 
-    const success = await updatePredictions(updates);
+    const success = await updatePredictions(updates, passwordHash);
     
     setIsSaving(false);
 
