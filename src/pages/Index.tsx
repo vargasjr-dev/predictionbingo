@@ -11,9 +11,13 @@ const Index = () => {
   const [selectedYear, setSelectedYear] = useState(2026);
   const [boards, setBoards] = useState<BingoBoard[]>([]);
   const [selectedBoard, setSelectedBoard] = useState<BingoBoard | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const loadBoards = () => {
-    setBoards(getBoardsByYear(selectedYear));
+  const loadBoards = async () => {
+    setIsLoading(true);
+    const loadedBoards = await getBoardsByYear(selectedYear);
+    setBoards(loadedBoards);
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -60,7 +64,11 @@ const Index = () => {
         </div>
 
         {/* Boards Grid */}
-        {boards.length > 0 ? (
+        {isLoading ? (
+          <div className="text-center py-20">
+            <div className="animate-pulse text-primary">Loading boards...</div>
+          </div>
+        ) : boards.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {boards.map((board, index) => (
               <div key={board.id} style={{ animationDelay: `${0.3 + index * 0.1}s` }} className="animate-fade-in">
