@@ -1,12 +1,100 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState, useEffect } from "react";
+import { YearTabs } from "@/components/YearTabs";
+import { BingoBoardCard } from "@/components/BingoBoardCard";
+import { CreateBoardDialog } from "@/components/CreateBoardDialog";
+import { ViewBoardDialog } from "@/components/ViewBoardDialog";
+import { getBoardsByYear } from "@/lib/bingo-storage";
+import { BingoBoard } from "@/types/bingo";
+import { Sparkles, Grid3X3, Users } from "lucide-react";
 
 const Index = () => {
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [boards, setBoards] = useState<BingoBoard[]>([]);
+  const [selectedBoard, setSelectedBoard] = useState<BingoBoard | null>(null);
+
+  const loadBoards = () => {
+    setBoards(getBoardsByYear(selectedYear));
+  };
+
+  useEffect(() => {
+    loadBoards();
+  }, [selectedYear]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+    <div className="min-h-screen bg-gradient-hero">
+      {/* Decorative elements */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl animate-float" />
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-float" style={{ animationDelay: '-3s' }} />
       </div>
+
+      <div className="relative container mx-auto px-4 py-12">
+        {/* Header */}
+        <header className="text-center mb-12 animate-fade-in">
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <Grid3X3 className="w-10 h-10 text-primary" />
+            <h1 className="text-4xl md:text-5xl font-bold text-gradient-gold">
+              Prediction Bingo
+            </h1>
+            <Sparkles className="w-10 h-10 text-primary animate-pulse-slow" />
+          </div>
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+            Submit your predictions for the future. Track who got it right. See who achieves BINGO first!
+          </p>
+        </header>
+
+        {/* Year Tabs */}
+        <div className="mb-8 animate-fade-in" style={{ animationDelay: '0.1s' }}>
+          <YearTabs selectedYear={selectedYear} onYearChange={setSelectedYear} />
+        </div>
+
+        {/* Stats & Actions */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8 animate-fade-in" style={{ animationDelay: '0.2s' }}>
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Users className="w-5 h-5" />
+            <span className="text-sm">
+              {boards.length} {boards.length === 1 ? 'board' : 'boards'} submitted for {selectedYear}
+            </span>
+          </div>
+          <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />
+        </div>
+
+        {/* Boards Grid */}
+        {boards.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {boards.map((board, index) => (
+              <div key={board.id} style={{ animationDelay: `${0.3 + index * 0.1}s` }} className="animate-fade-in">
+                <BingoBoardCard 
+                  board={board} 
+                  onClick={() => setSelectedBoard(board)} 
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-20 animate-fade-in" style={{ animationDelay: '0.3s' }}>
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-secondary mb-6">
+              <Grid3X3 className="w-10 h-10 text-muted-foreground" />
+            </div>
+            <h3 className="text-xl font-semibold mb-2">No predictions yet for {selectedYear}</h3>
+            <p className="text-muted-foreground mb-6">Be the first to submit your bingo board!</p>
+          </div>
+        )}
+
+        {/* View Board Dialog */}
+        <ViewBoardDialog 
+          board={selectedBoard} 
+          onClose={() => setSelectedBoard(null)} 
+          onUpdate={loadBoards}
+        />
+      </div>
+
+      {/* Footer */}
+      <footer className="relative border-t border-border/50 py-6 mt-12">
+        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
+          <p>Create your predictions. Track the future. Achieve BINGO!</p>
+        </div>
+      </footer>
     </div>
   );
 };
