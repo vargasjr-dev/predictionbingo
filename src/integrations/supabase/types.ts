@@ -87,7 +87,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      toggle_prediction_correct_with_password: {
+        Args: {
+          p_is_correct: boolean
+          p_password_hash: string
+          p_prediction_id: string
+        }
+        Returns: boolean
+      }
+      update_prediction_with_password: {
+        Args: {
+          p_password_hash: string
+          p_prediction_id: string
+          p_text: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
