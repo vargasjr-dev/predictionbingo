@@ -99,8 +99,19 @@ const Index = () => {
 
       {/* Footer */}
       <footer className="relative border-t border-border/50 py-6 mt-12">
-        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
+        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground space-y-2">
           <p>Create your predictions. Track the future. Achieve BINGO!</p>
+          <p>
+            Verification powered by{" "}
+            <a 
+              href="https://vellum.ai" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              Vellum
+            </a>
+          </p>
         </div>
       </footer>
     </div>
