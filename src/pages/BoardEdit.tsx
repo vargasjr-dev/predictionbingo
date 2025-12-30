@@ -2,10 +2,11 @@ import { useState, useEffect } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getBoardById, updatePredictions, verifyPassword, hashPassword } from "@/lib/bingo-storage";
+import { Label } from "@/components/ui/label";
+import { getBoardById, updatePredictions, verifyPassword, hashPassword, updateBoardDetails } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Save, Grid3X3, Sparkles, Lock } from "lucide-react";
+import { ArrowLeft, Save, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BoardEdit = () => {
@@ -23,6 +24,14 @@ const BoardEdit = () => {
   const [password, setPassword] = useState("");
   const [passwordHash, setPasswordHash] = useState("");
   const [passwordError, setPasswordError] = useState(false);
+  
+  // Settings state
+  const [showSettings, setShowSettings] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   useEffect(() => {
     const loadBoard = async () => {
@@ -32,6 +41,10 @@ const BoardEdit = () => {
       if (loadedBoard) {
         setBoard(loadedBoard);
         setPredictions(loadedBoard.predictions || []);
+        
+        // Initialize settings with current values
+        setNewName(loadedBoard.name);
+        setNewEmail(loadedBoard.email || "");
         
         // Check if password was passed from creation
         const statePassword = (location.state as { password?: string })?.password;
@@ -84,6 +97,95 @@ const BoardEdit = () => {
       toast({
         title: "Error",
         description: "Failed to save. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    if (!board) return;
+    
+    // Validate password change
+    if (newPassword && newPassword !== confirmNewPassword) {
+      toast({
+        title: "Password mismatch",
+        description: "New passwords don't match.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (newPassword && newPassword.length < 4) {
+      toast({
+        title: "Password too short",
+        description: "Password must be at least 4 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!newName.trim()) {
+      toast({
+        title: "Name required",
+        description: "Please enter a name.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSavingSettings(true);
+
+    const updates: { name?: string; email?: string; newPassword?: string } = {};
+    
+    if (newName.trim() !== board.name) {
+      updates.name = newName.trim();
+    }
+    if (newEmail.trim() !== (board.email || "")) {
+      updates.email = newEmail.trim();
+    }
+    if (newPassword) {
+      updates.newPassword = newPassword;
+    }
+
+    // Only call API if there are changes
+    if (Object.keys(updates).length === 0) {
+      toast({
+        title: "No changes",
+        description: "No changes to save.",
+      });
+      setIsSavingSettings(false);
+      return;
+    }
+
+    const success = await updateBoardDetails(board.id, passwordHash, updates);
+    
+    setIsSavingSettings(false);
+
+    if (success) {
+      // Update local board state
+      setBoard(prev => prev ? {
+        ...prev,
+        name: updates.name || prev.name,
+        email: updates.email !== undefined ? updates.email : prev.email,
+      } : null);
+      
+      // If password was changed, update the hash
+      if (newPassword) {
+        setPasswordHash(hashPassword(newPassword));
+      }
+      
+      // Clear password fields
+      setNewPassword("");
+      setConfirmNewPassword("");
+      
+      toast({
+        title: "Settings saved!",
+        description: newPassword ? "Your details and password have been updated." : "Your details have been updated.",
+      });
+    } else {
+      toast({
+        title: "Error",
+        description: "Failed to save settings. Please try again.",
         variant: "destructive",
       });
     }
@@ -194,6 +296,16 @@ const BoardEdit = () => {
           </div>
           
           <div className="flex items-center gap-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowSettings(!showSettings)}
+              className="gap-2"
+            >
+              <Settings className="w-4 h-4" />
+              Settings
+              {showSettings ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </Button>
             <span className={cn(
               "text-sm font-mono",
               filledCount === 25 ? "text-success" : "text-muted-foreground"
@@ -210,6 +322,70 @@ const BoardEdit = () => {
             </Button>
           </div>
         </header>
+
+        {/* Settings Panel */}
+        {showSettings && (
+          <div className="mb-8 animate-fade-in bg-card border border-border rounded-xl p-6 max-w-2xl mx-auto">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Settings className="w-5 h-5 text-primary" />
+              Board Settings
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input
+                  id="name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Your name"
+                  className="bg-input border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email (optional)</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="your@email.com"
+                  className="bg-input border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">New Password (leave blank to keep current)</Label>
+                <Input
+                  id="newPassword"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New password"
+                  className="bg-input border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Confirm new password"
+                  className="bg-input border-border"
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button
+                onClick={handleSaveSettings}
+                disabled={isSavingSettings}
+                size="sm"
+              >
+                {isSavingSettings ? "Saving..." : "Save Settings"}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Bingo Grid */}
         <div className="flex justify-center animate-fade-in" style={{ animationDelay: '0.1s' }}>

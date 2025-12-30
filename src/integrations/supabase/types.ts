@@ -95,6 +95,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      update_board_with_password: {
+        Args: {
+          p_board_id: string
+          p_new_email?: string
+          p_new_name?: string
+          p_new_password_hash?: string
+          p_password_hash: string
+        }
+        Returns: boolean
+      }
       update_prediction_with_password: {
         Args: {
           p_password_hash: string

@@ -162,3 +162,28 @@ export const verifyPassword = (board: BingoBoard, password: string): boolean => 
 export const getCorrectCount = (predictions: BingoPrediction[]): number => {
   return predictions.filter(p => p.is_correct).length;
 };
+
+export const updateBoardDetails = async (
+  boardId: string,
+  passwordHash: string,
+  updates: {
+    name?: string;
+    email?: string;
+    newPassword?: string;
+  }
+): Promise<boolean> => {
+  const { data, error } = await supabase.rpc('update_board_with_password', {
+    p_board_id: boardId,
+    p_password_hash: passwordHash,
+    p_new_name: updates.name || null,
+    p_new_email: updates.email || null,
+    p_new_password_hash: updates.newPassword ? hashPassword(updates.newPassword) : null,
+  });
+
+  if (error) {
+    console.error('Error updating board details:', error);
+    return false;
+  }
+
+  return data === true;
+};
