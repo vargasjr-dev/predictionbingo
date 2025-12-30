@@ -1,0 +1,272 @@
+import { useState, useEffect } from "react";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getBoardById, updatePredictions, verifyPassword } from "@/lib/bingo-storage";
+import { BingoBoard, BingoPrediction } from "@/types/bingo";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Save, Grid3X3, Sparkles, Lock } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const BoardEdit = () => {
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  
+  const [board, setBoard] = useState<BingoBoard | null>(null);
+  const [predictions, setPredictions] = useState<BingoPrediction[]>([]);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
+
+  useEffect(() => {
+    const loadBoard = async () => {
+      if (!id) return;
+      
+      const loadedBoard = await getBoardById(id);
+      if (loadedBoard) {
+        setBoard(loadedBoard);
+        setPredictions(loadedBoard.predictions || []);
+        
+        // Check if password was passed from creation
+        const statePassword = (location.state as { password?: string })?.password;
+        if (statePassword && verifyPassword(loadedBoard, statePassword)) {
+          setIsAuthenticated(true);
+        }
+      }
+      setIsLoading(false);
+    };
+
+    loadBoard();
+  }, [id, location.state]);
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (board && verifyPassword(board, password)) {
+      setIsAuthenticated(true);
+      setPasswordError(false);
+    } else {
+      setPasswordError(true);
+    }
+  };
+
+  const handlePredictionChange = (index: number, text: string) => {
+    setPredictions(prev => 
+      prev.map((p, i) => i === index ? { ...p, text } : p)
+    );
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    
+    const updates = predictions.map(p => ({
+      id: p.id,
+      text: p.text,
+    }));
+
+    const success = await updatePredictions(updates);
+    
+    setIsSaving(false);
+
+    if (success) {
+      toast({
+        title: "Saved!",
+        description: "Your predictions have been saved.",
+      });
+    } else {
+      toast({
+        title: "Error",
+        description: "Failed to save. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const filledCount = predictions.filter(p => p.text.trim().length > 0).length;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-hero flex items-center justify-center">
+        <div className="animate-pulse text-primary">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!board) {
+    return (
+      <div className="min-h-screen bg-gradient-hero flex flex-col items-center justify-center gap-4">
+        <h1 className="text-2xl font-bold">Board not found</h1>
+        <Button onClick={() => navigate("/")} variant="outline">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Home
+        </Button>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gradient-hero flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 animate-fade-in">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
+              <Lock className="w-8 h-8 text-primary" />
+            </div>
+            <h2 className="text-xl font-bold mb-2">Enter Password</h2>
+            <p className="text-sm text-muted-foreground">
+              Enter the password for <span className="font-semibold text-foreground">{board.name}'s</span> board
+            </p>
+          </div>
+          
+          <form onSubmit={handlePasswordSubmit} className="space-y-4">
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPasswordError(false);
+              }}
+              placeholder="Enter password"
+              className={cn(
+                "bg-input border-border",
+                passwordError && "border-destructive"
+              )}
+            />
+            {passwordError && (
+              <p className="text-sm text-destructive">Incorrect password</p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => navigate("/")}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1">
+                Unlock
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-hero">
+      {/* Decorative elements */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl animate-float" />
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-float" style={{ animationDelay: '-3s' }} />
+      </div>
+
+      <div className="relative container mx-auto px-4 py-8">
+        {/* Header */}
+        <header className="flex items-center justify-between mb-8 animate-fade-in">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/")}
+              className="hover:bg-secondary"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div>
+              <div className="flex items-center gap-2">
+                <Grid3X3 className="w-6 h-6 text-primary" />
+                <h1 className="text-2xl font-bold">{board.name}'s {board.year} Predictions</h1>
+                <Sparkles className="w-5 h-5 text-primary animate-pulse-slow" />
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">
+                Click any cell to edit your prediction
+              </p>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <span className={cn(
+              "text-sm font-mono",
+              filledCount === 25 ? "text-success" : "text-muted-foreground"
+            )}>
+              {filledCount}/25 filled
+            </span>
+            <Button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="gap-2"
+            >
+              <Save className="w-4 h-4" />
+              {isSaving ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </header>
+
+        {/* Bingo Grid */}
+        <div className="flex justify-center animate-fade-in" style={{ animationDelay: '0.1s' }}>
+          <div className="grid grid-cols-5 gap-2 w-full max-w-[800px]">
+            {predictions.map((prediction, index) => (
+              <div
+                key={prediction.id}
+                className={cn(
+                  "aspect-square rounded-lg border-2 transition-all duration-200 p-2 flex items-center justify-center",
+                  editingIndex === index
+                    ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+                    : prediction.text.trim()
+                      ? "border-success/50 bg-success/5 hover:border-primary/50"
+                      : "border-border bg-card hover:border-primary/30 hover:bg-card/80",
+                  "cursor-pointer"
+                )}
+                onClick={() => setEditingIndex(index)}
+              >
+                {editingIndex === index ? (
+                  <textarea
+                    autoFocus
+                    value={prediction.text}
+                    onChange={(e) => handlePredictionChange(index, e.target.value)}
+                    onBlur={() => setEditingIndex(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        setEditingIndex(null);
+                      }
+                      if (e.key === "Escape") {
+                        setEditingIndex(null);
+                      }
+                    }}
+                    className="w-full h-full bg-transparent border-none outline-none resize-none text-center text-sm p-1"
+                    placeholder="Enter prediction..."
+                  />
+                ) : (
+                  <span className={cn(
+                    "text-center text-sm line-clamp-4 break-words",
+                    !prediction.text.trim() && "text-muted-foreground/50 italic"
+                  )}>
+                    {prediction.text.trim() || `#${index + 1}`}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Instructions */}
+        <div className="mt-8 text-center animate-fade-in" style={{ animationDelay: '0.2s' }}>
+          <p className="text-sm text-muted-foreground">
+            Press <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Enter</kbd> to finish editing a cell, 
+            or <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Shift + Enter</kbd> for new line.
+            Your progress is saved when you click Save.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default BoardEdit;

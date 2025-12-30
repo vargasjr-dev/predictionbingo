@@ -14,7 +14,74 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bingo_boards: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          password_hash: string
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          password_hash: string
+          updated_at?: string
+          year?: number
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          password_hash?: string
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      bingo_predictions: {
+        Row: {
+          board_id: string
+          created_at: string
+          id: string
+          is_correct: boolean
+          position: number
+          text: string
+          updated_at: string
+        }
+        Insert: {
+          board_id: string
+          created_at?: string
+          id?: string
+          is_correct?: boolean
+          position: number
+          text?: string
+          updated_at?: string
+        }
+        Update: {
+          board_id?: string
+          created_at?: string
+          id?: string
+          is_correct?: boolean
+          position?: number
+          text?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bingo_predictions_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "bingo_boards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

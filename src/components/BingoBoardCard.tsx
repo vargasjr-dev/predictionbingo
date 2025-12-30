@@ -1,8 +1,9 @@
-import { BingoBoard } from "@/types/bingo";
+import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { getCorrectCount } from "@/lib/bingo-storage";
 import { BingoGrid } from "./BingoGrid";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy, Calendar } from "lucide-react";
+import { Trophy, Calendar, User } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface BingoBoardCardProps {
   board: BingoBoard;
@@ -10,17 +11,23 @@ interface BingoBoardCardProps {
 }
 
 export function BingoBoardCard({ board, onClick }: BingoBoardCardProps) {
-  const correctCount = getCorrectCount(board);
+  const predictions = board.predictions || [];
+  const correctCount = getCorrectCount(predictions);
   const hasBingo = correctCount >= 5;
+  const filledCount = predictions.filter(p => p.text.trim().length > 0).length;
   
   return (
     <Card 
       onClick={onClick}
-      className="cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:glow-primary bg-gradient-card border-border/50 animate-fade-in"
+      className={cn(
+        "cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg border-border bg-card/50 backdrop-blur-sm",
+        hasBingo && "ring-2 ring-primary/50 glow-primary"
+      )}
     >
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg font-semibold text-foreground">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <User className="w-4 h-4 text-muted-foreground" />
             {board.name}
           </CardTitle>
           <div className="flex items-center gap-2">
@@ -37,11 +44,16 @@ export function BingoBoardCard({ board, onClick }: BingoBoardCardProps) {
         </div>
         <div className="flex items-center gap-1 text-muted-foreground text-xs">
           <Calendar className="w-3 h-3" />
-          <span>{new Date(board.createdAt).toLocaleDateString()}</span>
+          <span>{new Date(board.created_at).toLocaleDateString()}</span>
         </div>
+        {filledCount < 25 && (
+          <div className="text-xs text-muted-foreground">
+            {filledCount}/25 predictions filled
+          </div>
+        )}
       </CardHeader>
       <CardContent className="flex justify-center pt-2">
-        <BingoGrid predictions={board.predictions} compact />
+        <BingoGrid predictions={predictions} compact />
       </CardContent>
     </Card>
   );

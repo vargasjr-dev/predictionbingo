@@ -1,13 +1,15 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BingoGrid } from "./BingoGrid";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
-import { verifyPassword, updateBoard, getCorrectCount } from "@/lib/bingo-storage";
+import { verifyPassword, getCorrectCount, togglePredictionCorrect } from "@/lib/bingo-storage";
 import { useToast } from "@/hooks/use-toast";
-import { Lock, Unlock, Trophy, Save } from "lucide-react";
+import { Lock, Unlock, Trophy, Pencil } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface ViewBoardDialogProps {
   board: BingoBoard | null;
@@ -19,19 +21,21 @@ export function ViewBoardDialog({ board, onClose, onUpdate }: ViewBoardDialogPro
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [password, setPassword] = useState("");
   const [predictions, setPredictions] = useState<BingoPrediction[]>([]);
-  const [hasChanges, setHasChanges] = useState(false);
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (board) {
-      setPredictions([...board.predictions]);
+      setPredictions(board.predictions || []);
       setIsUnlocked(false);
       setPassword("");
-      setHasChanges(false);
     }
   }, [board]);
 
   if (!board) return null;
+
+  const correctCount = getCorrectCount(predictions);
+  const hasBingo = correctCount >= 5;
 
   const handleUnlock = () => {
     if (verifyPassword(board, password)) {
@@ -50,25 +54,38 @@ export function ViewBoardDialog({ board, onClose, onUpdate }: ViewBoardDialogPro
     setPassword("");
   };
 
-  const handleToggle = (id: string) => {
+  const handleToggle = async (id: string) => {
+    const prediction = predictions.find(p => p.id === id);
+    if (!prediction) return;
+
+    const newValue = !prediction.is_correct;
+    
+    // Optimistically update UI
     setPredictions(prev => 
-      prev.map(p => p.id === id ? { ...p, isCorrect: !p.isCorrect } : p)
+      prev.map(p => p.id === id ? { ...p, is_correct: newValue } : p)
     );
-    setHasChanges(true);
+
+    const success = await togglePredictionCorrect(id, newValue);
+    
+    if (success) {
+      onUpdate();
+    } else {
+      // Revert on failure
+      setPredictions(prev => 
+        prev.map(p => p.id === id ? { ...p, is_correct: !newValue } : p)
+      );
+      toast({
+        title: "Error",
+        description: "Failed to update prediction.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleSave = () => {
-    updateBoard(board.id, predictions);
-    setHasChanges(false);
-    onUpdate();
-    toast({
-      title: "Saved!",
-      description: "Your predictions have been updated.",
-    });
+  const handleEditBoard = () => {
+    onClose();
+    navigate(`/board/${board.id}/edit`, { state: { password } });
   };
-
-  const correctCount = predictions.filter(p => p.isCorrect).length;
-  const hasBingo = correctCount >= 5;
 
   return (
     <Dialog open={!!board} onOpenChange={() => onClose()}>
@@ -110,17 +127,19 @@ export function ViewBoardDialog({ board, onClose, onUpdate }: ViewBoardDialogPro
               </Button>
             </div>
           ) : (
-            <div className="flex items-center justify-between p-4 bg-success/10 rounded-lg">
+            <div className="flex flex-col gap-4 p-4 bg-success/10 rounded-lg">
               <div className="flex items-center gap-2 text-success">
                 <Unlock className="w-4 h-4" />
                 <span className="text-sm font-medium">Editing mode - Click predictions to mark them correct</span>
               </div>
-              {hasChanges && (
-                <Button onClick={handleSave} size="sm" className="gap-2 bg-success text-success-foreground hover:bg-success/90">
-                  <Save className="w-4 h-4" />
-                  Save Changes
-                </Button>
-              )}
+              <Button 
+                onClick={handleEditBoard}
+                variant="outline"
+                className="gap-2"
+              >
+                <Pencil className="w-4 h-4" />
+                Edit Predictions
+              </Button>
             </div>
           )}
 
@@ -136,11 +155,14 @@ export function ViewBoardDialog({ board, onClose, onUpdate }: ViewBoardDialogPro
             {predictions.map((prediction, index) => (
               <div 
                 key={prediction.id}
-                className={`flex items-center gap-2 text-sm ${prediction.isCorrect ? 'text-success' : 'text-foreground'}`}
+                className={cn(
+                  "flex items-center gap-2 text-sm",
+                  prediction.is_correct ? 'text-success' : 'text-foreground'
+                )}
               >
                 <span className="font-mono text-muted-foreground w-6">{index + 1}.</span>
-                <span className={prediction.isCorrect ? 'line-through opacity-70' : ''}>
-                  {index === 12 ? '(FREE SPACE)' : prediction.text}
+                <span className={prediction.is_correct ? 'line-through opacity-70' : ''}>
+                  {prediction.text || '(empty)'}
                 </span>
               </div>
             ))}

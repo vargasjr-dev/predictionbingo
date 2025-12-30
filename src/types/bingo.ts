@@ -1,21 +1,24 @@
 export interface BingoPrediction {
   id: string;
+  board_id: string;
+  position: number;
   text: string;
-  isCorrect: boolean;
+  is_correct: boolean;
 }
 
 export interface BingoBoard {
   id: string;
   name: string;
-  passwordHash: string;
+  email?: string;
+  password_hash: string;
   year: number;
-  predictions: BingoPrediction[];
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
+  predictions?: BingoPrediction[];
 }
 
 export interface BingoBoardFormData {
   name: string;
+  email?: string;
   password: string;
-  predictions: string[];
 }
