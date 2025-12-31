@@ -15,8 +15,8 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
   
   return (
     <div className={cn(
-      "grid grid-cols-5 gap-1",
-      compact ? "w-full max-w-[280px]" : "w-full max-w-[600px]"
+      "grid grid-cols-5 gap-2",
+      compact ? "w-full max-w-[280px]" : "w-full max-w-[900px]"
     )}>
       {sortedPredictions.map((prediction) => {
         return (
@@ -25,8 +25,8 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
             onClick={() => editable && onToggle?.(prediction.id)}
             disabled={!editable}
             className={cn(
-              "aspect-square rounded-md border transition-all duration-300 flex items-center justify-center p-1 relative overflow-hidden",
-              compact ? "text-[8px]" : "text-xs",
+              "aspect-square rounded-lg border transition-all duration-300 flex items-center justify-center p-2 relative overflow-hidden",
+              compact ? "text-[8px]" : "text-sm",
               prediction.is_correct
                 ? "bg-success/20 border-success/50 text-success-foreground"
                 : "bg-card border-border hover:border-primary/50",
@@ -41,7 +41,7 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
               </div>
             )}
             <span className={cn(
-              "line-clamp-3 text-center",
+              "line-clamp-4 text-center leading-tight",
               prediction.is_correct && "opacity-50"
             )}>
               {compact ? (prediction.text.slice(0, 20) || "—") : (prediction.text || "—")}

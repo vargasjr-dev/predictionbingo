@@ -54,7 +54,7 @@ export function ViewBoardDialog({ board, onClose }: ViewBoardDialogProps) {
 
   return (
     <Dialog open={!!board} onOpenChange={() => onClose()}>
-      <DialogContent className="max-w-2xl bg-card border-border max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl w-[95vw] bg-card border-border max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between text-xl">
             <div className="flex items-center gap-2">
