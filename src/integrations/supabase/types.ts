@@ -80,11 +80,41 @@ export type Database = {
             referencedRelation: "bingo_boards"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "bingo_predictions_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "bingo_boards_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
     }
     Views: {
-      [_ in never]: never
+      bingo_boards_public: {
+        Row: {
+          created_at: string | null
+          id: string | null
+          name: string | null
+          updated_at: string | null
+          year: number | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string | null
+          name?: string | null
+          updated_at?: string | null
+          year?: number | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string | null
+          name?: string | null
+          updated_at?: string | null
+          year?: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       toggle_prediction_correct_with_password: {
@@ -111,6 +141,10 @@ export type Database = {
           p_prediction_id: string
           p_text: string
         }
+        Returns: boolean
+      }
+      verify_board_password: {
+        Args: { p_board_id: string; p_password_hash: string }
         Returns: boolean
       }
     }
