@@ -3,10 +3,10 @@ import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getBoardById, updatePredictions, verifyPassword, hashPassword, updateBoardDetails } from "@/lib/bingo-storage";
+import { getBoardById, updatePrediction, verifyPassword, hashPassword, updateBoardDetails } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Save, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BoardEdit = () => {
@@ -19,7 +19,7 @@ const BoardEdit = () => {
   const [predictions, setPredictions] = useState<BingoPrediction[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [savingCells, setSavingCells] = useState<Set<number>>(new Set());
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordHash, setPasswordHash] = useState("");
@@ -76,24 +76,22 @@ const BoardEdit = () => {
     );
   };
 
-  const handleSave = async () => {
-    setIsSaving(true);
+  const handleCellBlur = async (index: number) => {
+    const prediction = predictions[index];
+    if (!prediction) return;
     
-    const updates = predictions.map(p => ({
-      id: p.id,
-      text: p.text,
-    }));
-
-    const success = await updatePredictions(updates, passwordHash);
+    setSavingCells(prev => new Set(prev).add(index));
+    setEditingIndex(null);
     
-    setIsSaving(false);
+    const success = await updatePrediction(prediction.id, prediction.text, passwordHash);
+    
+    setSavingCells(prev => {
+      const next = new Set(prev);
+      next.delete(index);
+      return next;
+    });
 
-    if (success) {
-      toast({
-        title: "Saved!",
-        description: "Your predictions have been saved.",
-      });
-    } else {
+    if (!success) {
       toast({
         title: "Error",
         description: "Failed to save. Please try again.",
@@ -312,14 +310,6 @@ const BoardEdit = () => {
             )}>
               {filledCount}/25 filled
             </span>
-            <Button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="gap-2"
-            >
-              <Save className="w-4 h-4" />
-              {isSaving ? "Saving..." : "Save"}
-            </Button>
           </div>
         </header>
 
@@ -394,7 +384,7 @@ const BoardEdit = () => {
               <div
                 key={prediction.id}
                 className={cn(
-                  "aspect-square rounded-lg border-2 transition-all duration-200 p-2 flex items-center justify-center",
+                  "aspect-square rounded-lg border-2 transition-all duration-200 p-2 flex items-center justify-center relative",
                   editingIndex === index
                     ? "border-primary bg-primary/10 ring-2 ring-primary/20"
                     : prediction.text.trim()
@@ -404,19 +394,24 @@ const BoardEdit = () => {
                 )}
                 onClick={() => setEditingIndex(index)}
               >
+                {savingCells.has(index) && (
+                  <div className="absolute top-1 right-1">
+                    <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                  </div>
+                )}
                 {editingIndex === index ? (
                   <textarea
                     autoFocus
                     value={prediction.text}
                     onChange={(e) => handlePredictionChange(index, e.target.value)}
-                    onBlur={() => setEditingIndex(null)}
+                    onBlur={() => handleCellBlur(index)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
-                        setEditingIndex(null);
+                        handleCellBlur(index);
                       }
                       if (e.key === "Escape") {
-                        setEditingIndex(null);
+                        handleCellBlur(index);
                       }
                     }}
                     className="w-full h-full bg-transparent border-none outline-none resize-none text-center text-sm p-1"
@@ -440,7 +435,7 @@ const BoardEdit = () => {
           <p className="text-sm text-muted-foreground">
             Press <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Enter</kbd> to finish editing a cell, 
             or <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Shift + Enter</kbd> for new line.
-            Your progress is saved when you click Save.
+            Changes are saved automatically.
           </p>
         </div>
       </div>
