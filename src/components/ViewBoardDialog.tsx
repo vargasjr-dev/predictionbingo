@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { BingoBoard } from "@/types/bingo";
 import { verifyPassword, getCorrectCount } from "@/lib/bingo-storage";
 import { useToast } from "@/hooks/use-toast";
-import { Lock, Unlock } from "lucide-react";
+import { Lock, Unlock, Eye, Edit } from "lucide-react";
+import { BingoGrid } from "@/components/BingoGrid";
 
 interface ViewBoardDialogProps {
   board: BingoBoard | null;
@@ -17,18 +18,21 @@ interface ViewBoardDialogProps {
 export function ViewBoardDialog({ board, onClose }: ViewBoardDialogProps) {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showUnlockForm, setShowUnlockForm] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (board) {
       setPassword("");
+      setShowUnlockForm(false);
     }
   }, [board]);
 
   if (!board) return null;
 
   const correctCount = getCorrectCount(board.predictions || []);
+  const filledCount = (board.predictions || []).filter(p => p.text.trim()).length;
 
   const handleUnlock = () => {
     setIsLoading(true);
@@ -50,39 +54,73 @@ export function ViewBoardDialog({ board, onClose }: ViewBoardDialogProps) {
 
   return (
     <Dialog open={!!board} onOpenChange={() => onClose()}>
-      <DialogContent className="max-w-md bg-card border-border">
+      <DialogContent className="max-w-2xl bg-card border-border max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between text-xl">
-            <span>{board.name}'s {board.year} Predictions</span>
-            <div className="flex items-center gap-1 text-success bg-success/10 rounded-full px-3 py-1">
-              <span className="text-sm font-mono font-bold">{correctCount}/25</span>
+            <div className="flex items-center gap-2">
+              <Eye className="w-5 h-5 text-primary" />
+              <span>{board.name}'s {board.year} Predictions</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 text-muted-foreground bg-secondary rounded-full px-3 py-1">
+                <span className="text-sm font-mono">{filledCount}/25 filled</span>
+              </div>
+              <div className="flex items-center gap-1 text-success bg-success/10 rounded-full px-3 py-1">
+                <span className="text-sm font-mono font-bold">{correctCount}/25 correct</span>
+              </div>
             </div>
           </DialogTitle>
           <DialogDescription>
-            Enter your password to view and edit your predictions.
+            View predictions for this board. Enter password to edit.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-3 p-4 bg-secondary/50 rounded-lg">
-          <Lock className="w-5 h-5 text-muted-foreground flex-shrink-0" />
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="bg-input border-border"
-            onKeyDown={(e) => e.key === "Enter" && handleUnlock()}
-            autoFocus
-          />
-          <Button 
-            onClick={handleUnlock} 
-            size="icon" 
-            variant="secondary"
-            disabled={isLoading || !password}
-          >
-            <Unlock className="w-4 h-4" />
-          </Button>
+        {/* Bingo Grid - Read Only View */}
+        <div className="flex justify-center py-4">
+          <BingoGrid predictions={board.predictions || []} editable={false} />
         </div>
+
+        {/* Unlock Section */}
+        {showUnlockForm ? (
+          <div className="flex items-center gap-3 p-4 bg-secondary/50 rounded-lg">
+            <Lock className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter password to edit"
+              className="bg-input border-border"
+              onKeyDown={(e) => e.key === "Enter" && handleUnlock()}
+              autoFocus
+            />
+            <Button 
+              onClick={handleUnlock} 
+              size="sm" 
+              disabled={isLoading || !password}
+            >
+              <Unlock className="w-4 h-4 mr-2" />
+              Unlock
+            </Button>
+            <Button 
+              onClick={() => setShowUnlockForm(false)} 
+              size="sm" 
+              variant="ghost"
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <div className="flex justify-center">
+            <Button 
+              onClick={() => setShowUnlockForm(true)} 
+              variant="outline"
+              className="gap-2"
+            >
+              <Edit className="w-4 h-4" />
+              Edit this board
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
