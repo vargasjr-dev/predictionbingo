@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CelebrationModal } from "@/components/CelebrationModal";
 
 const BoardEdit = () => {
   const { id } = useParams<{ id: string }>();
@@ -31,6 +32,10 @@ const BoardEdit = () => {
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  
+  // Celebration state
+  const [showCelebration, setShowCelebration] = useState(false);
+  const hasShownCelebration = useRef(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -97,6 +102,13 @@ const BoardEdit = () => {
         description: "Failed to save. Please try again.",
         variant: "destructive",
       });
+    }
+
+    // Check if all 25 cells are now filled
+    const updatedFilledCount = predictions.filter(p => p.text.trim().length > 0).length;
+    if (updatedFilledCount === 25 && !hasShownCelebration.current) {
+      hasShownCelebration.current = true;
+      setTimeout(() => setShowCelebration(true), 300);
     }
   };
 
@@ -262,6 +274,14 @@ const BoardEdit = () => {
   }
 
   return (
+    <>
+    <CelebrationModal
+      open={showCelebration}
+      onClose={() => setShowCelebration(false)}
+      boardName={board.name}
+      year={board.year}
+      boardId={board.id}
+    />
     <div className="min-h-screen bg-gradient-hero">
       {/* Decorative elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
@@ -440,6 +460,7 @@ const BoardEdit = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 
