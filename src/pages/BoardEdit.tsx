@@ -9,6 +9,14 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CelebrationModal } from "@/components/CelebrationModal";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 const BoardEdit = () => {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +44,11 @@ const BoardEdit = () => {
   // Celebration state
   const [showCelebration, setShowCelebration] = useState(false);
   const hasShownCelebration = useRef(false);
+  
+  // Mobile modal state
+  const isMobile = useIsMobile();
+  const [mobileEditIndex, setMobileEditIndex] = useState<number | null>(null);
+  const [mobileEditText, setMobileEditText] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -109,6 +122,59 @@ const BoardEdit = () => {
     if (updatedFilledCount === 25 && !hasShownCelebration.current) {
       hasShownCelebration.current = true;
       setTimeout(() => setShowCelebration(true), 300);
+    }
+  };
+
+  const handleMobileEditOpen = (index: number) => {
+    setMobileEditIndex(index);
+    setMobileEditText(predictions[index]?.text || "");
+  };
+
+  const handleMobileEditSave = async () => {
+    if (mobileEditIndex === null) return;
+    
+    // Update local state
+    handlePredictionChange(mobileEditIndex, mobileEditText);
+    
+    // Save to server
+    const prediction = predictions[mobileEditIndex];
+    if (!prediction) return;
+    
+    setSavingCells(prev => new Set(prev).add(mobileEditIndex));
+    setMobileEditIndex(null);
+    
+    const success = await updatePrediction(prediction.id, mobileEditText, passwordHash);
+    
+    setSavingCells(prev => {
+      const next = new Set(prev);
+      next.delete(mobileEditIndex!);
+      return next;
+    });
+
+    if (!success) {
+      toast({
+        title: "Error",
+        description: "Failed to save. Please try again.",
+        variant: "destructive",
+      });
+    }
+
+    // Check if all 25 cells are now filled
+    const updatedPredictions = predictions.map((p, i) => 
+      i === mobileEditIndex ? { ...p, text: mobileEditText } : p
+    );
+    const updatedFilledCount = updatedPredictions.filter(p => p.text.trim().length > 0).length;
+    if (updatedFilledCount === 25 && !hasShownCelebration.current) {
+      hasShownCelebration.current = true;
+      setTimeout(() => setShowCelebration(true), 300);
+    }
+  };
+
+  const handleCellClick = (index: number) => {
+    if (isMobile) {
+      handleMobileEditOpen(index);
+    } else {
+      setEditingIndex(index);
     }
   };
 
@@ -399,12 +465,12 @@ const BoardEdit = () => {
 
         {/* Bingo Grid */}
         <div className="flex justify-center animate-fade-in" style={{ animationDelay: '0.1s' }}>
-          <div className="grid grid-cols-5 gap-2 w-full max-w-[800px]">
+          <div className="grid grid-cols-5 gap-1 sm:gap-2 w-full max-w-[800px]">
             {predictions.map((prediction, index) => (
               <div
                 key={prediction.id}
                 className={cn(
-                  "aspect-square rounded-lg border-2 transition-all duration-200 p-2 flex items-center justify-center relative",
+                  "aspect-square rounded-lg border-2 transition-all duration-200 p-1 sm:p-2 flex items-center justify-center relative",
                   editingIndex === index
                     ? "border-primary bg-primary/10 ring-2 ring-primary/20"
                     : prediction.text.trim()
@@ -412,14 +478,14 @@ const BoardEdit = () => {
                       : "border-border bg-card hover:border-primary/30 hover:bg-card/80",
                   "cursor-pointer"
                 )}
-                onClick={() => setEditingIndex(index)}
+                onClick={() => handleCellClick(index)}
               >
                 {savingCells.has(index) && (
                   <div className="absolute top-1 right-1">
                     <Loader2 className="w-3 h-3 animate-spin text-primary" />
                   </div>
                 )}
-                {editingIndex === index ? (
+                {editingIndex === index && !isMobile ? (
                   <textarea
                     autoFocus
                     value={prediction.text}
@@ -439,16 +505,46 @@ const BoardEdit = () => {
                   />
                 ) : (
                   <span className={cn(
-                    "text-center text-sm line-clamp-4 break-words",
+                    "text-center break-words",
+                    isMobile ? "text-[8px] line-clamp-2" : "text-sm line-clamp-4",
                     !prediction.text.trim() && "text-muted-foreground/50 italic"
                   )}>
-                    {prediction.text.trim() || `#${index + 1}`}
+                    {isMobile 
+                      ? (prediction.text.trim() ? prediction.text.slice(0, 20) : `#${index + 1}`)
+                      : (prediction.text.trim() || `#${index + 1}`)
+                    }
                   </span>
                 )}
               </div>
             ))}
           </div>
         </div>
+
+        {/* Mobile Edit Modal */}
+        <Dialog open={mobileEditIndex !== null} onOpenChange={(open) => !open && setMobileEditIndex(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-lg">Prediction #{(mobileEditIndex ?? 0) + 1}</DialogTitle>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+              <Textarea
+                autoFocus
+                value={mobileEditText}
+                onChange={(e) => setMobileEditText(e.target.value)}
+                placeholder="Enter your prediction..."
+                className="min-h-[120px] resize-none"
+              />
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setMobileEditIndex(null)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleMobileEditSave}>
+                  Save
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {/* Instructions */}
         <div className="mt-8 text-center animate-fade-in" style={{ animationDelay: '0.2s' }}>
