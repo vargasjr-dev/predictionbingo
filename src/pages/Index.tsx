@@ -52,10 +52,16 @@ const Index = () => {
 
         {/* Stats & Actions */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8 animate-fade-in" style={{ animationDelay: '0.2s' }}>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Users className="w-5 h-5" />
-            <span className="text-sm">
-              {boards.length} {boards.length === 1 ? 'board' : 'boards'} submitted for {selectedYear}
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              <span className="text-sm">
+                {boards.length} {boards.length === 1 ? 'board' : 'boards'} submitted for {selectedYear}
+              </span>
+            </div>
+            <span className="hidden sm:inline text-muted-foreground/50">•</span>
+            <span className="text-sm text-muted-foreground/80">
+              Boards lock January 2nd, {selectedYear}
             </span>
           </div>
           <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />
