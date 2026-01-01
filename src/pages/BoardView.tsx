@@ -1,13 +1,12 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BingoBoard } from "@/types/bingo";
 import { getBoardById, verifyPassword, getCorrectCount } from "@/lib/bingo-storage";
 import { CreateBoardDialog } from "@/components/CreateBoardDialog";
 import { useToast } from "@/hooks/use-toast";
-import { Lock, Unlock, Eye, Edit, ArrowLeft, Plus, Grid3X3, Sparkles } from "lucide-react";
+import { Lock, Unlock, Eye, Edit, ArrowLeft, Grid3X3 } from "lucide-react";
 import { BingoGrid } from "@/components/BingoGrid";
 
 const BoardView = () => {
@@ -77,30 +76,8 @@ const BoardView = () => {
     // The CreateBoardDialog will navigate to the edit page
   };
 
-  // Generate OG image URL using a template service or fallback to default
-  const ogTitle = encodeURIComponent(`${board.name}'s ${board.year} Predictions`);
-  const ogDescription = encodeURIComponent(`${filledCount}/25 predictions filled • ${correctCount} correct • Prediction Bingo`);
-  
-  // Use a dynamic OG image service that doesn't require auth
-  const ogImageUrl = `https://og.tailgraph.com/og?fontFamily=Inter&title=${ogTitle}&titleTailwind=text-amber-400+font-bold+text-5xl&text=${ogDescription}&textTailwind=text-gray-300+text-xl+mt-4&logoTailwind=h-8&bgTailwind=bg-gradient-to-br+from-slate-900+to-purple-950&footer=predictionbingo.demo.vellum.ai&footerTailwind=text-gray-500`;
-  const pageUrl = `${window.location.origin}/board/${board.id}`;
-
   return (
     <div className="min-h-screen bg-gradient-hero">
-      <Helmet>
-        <title>{board.name}'s {board.year} Predictions - Prediction Bingo</title>
-        <meta name="description" content={`Check out ${board.name}'s ${board.year} prediction bingo board with ${filledCount} predictions and ${correctCount} correct!`} />
-        <meta property="og:title" content={`${board.name}'s ${board.year} Predictions`} />
-        <meta property="og:description" content={`${filledCount}/25 predictions filled • ${correctCount} correct`} />
-        <meta property="og:image" content={ogImageUrl} />
-        <meta property="og:url" content={pageUrl} />
-        <meta property="og:type" content="website" />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={`${board.name}'s ${board.year} Predictions`} />
-        <meta name="twitter:description" content={`${filledCount}/25 predictions filled • ${correctCount} correct`} />
-        <meta name="twitter:image" content={ogImageUrl} />
-      </Helmet>
-
       {/* Decorative elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl animate-float" />
