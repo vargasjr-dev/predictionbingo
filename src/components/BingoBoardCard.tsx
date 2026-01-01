@@ -1,9 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import { BingoBoard } from "@/types/bingo";
 import { getCorrectCount } from "@/lib/bingo-storage";
-import { BingoGrid } from "./BingoGrid";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy, Calendar, User } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Trophy, User, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface BingoBoardCardProps {
@@ -25,36 +24,26 @@ export function BingoBoardCard({ board }: BingoBoardCardProps) {
         hasBingo && "ring-2 ring-primary/50 glow-primary"
       )}
     >
-      <CardHeader className="pb-2">
+      <CardContent className="p-4">
         <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <User className="w-4 h-4 text-muted-foreground" />
-            {board.name}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            {hasBingo && (
-              <div className="flex items-center gap-1 text-primary animate-glow-pulse rounded-full px-2 py-1 bg-primary/10">
-                <Trophy className="w-4 h-4" />
-                <span className="text-xs font-bold">BINGO!</span>
-              </div>
-            )}
-            <div className="flex items-center gap-1 text-success bg-success/10 rounded-full px-2 py-1">
-              <span className="text-sm font-mono font-bold">{correctCount}/25</span>
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <User className="w-4 h-4 text-muted-foreground shrink-0" />
+            <span className="font-semibold truncate">{board.name}</span>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-1 text-muted-foreground">
+              <FileText className="w-4 h-4" />
+              <span className="text-sm">{filledCount}/25</span>
+            </div>
+            <div className={cn(
+              "flex items-center gap-1 rounded-full px-2 py-1",
+              hasBingo ? "text-primary bg-primary/10" : "text-success bg-success/10"
+            )}>
+              {hasBingo && <Trophy className="w-4 h-4" />}
+              <span className="text-sm font-mono font-bold">{correctCount}</span>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1 text-muted-foreground text-xs">
-          <Calendar className="w-3 h-3" />
-          <span>{new Date(board.created_at).toLocaleDateString()}</span>
-        </div>
-        {filledCount < 25 && (
-          <div className="text-xs text-muted-foreground">
-            {filledCount}/25 predictions filled
-          </div>
-        )}
-      </CardHeader>
-      <CardContent className="flex justify-center pt-2">
-        <BingoGrid predictions={predictions} compact />
       </CardContent>
     </Card>
   );
