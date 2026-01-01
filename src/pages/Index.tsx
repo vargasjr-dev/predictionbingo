@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { YearTabs } from "@/components/YearTabs";
 import { BingoBoardCard } from "@/components/BingoBoardCard";
 import { CreateBoardDialog } from "@/components/CreateBoardDialog";
 import { getBoardsByYear } from "@/lib/bingo-storage";
 import { BingoBoard } from "@/types/bingo";
-import { Sparkles, Grid3X3, Users } from "lucide-react";
+import { Sparkles, Grid3X3, Users, BookOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const Index = () => {
   const [selectedYear, setSelectedYear] = useState(2026);
@@ -40,9 +42,15 @@ const Index = () => {
             </h1>
             <Sparkles className="w-10 h-10 text-primary animate-pulse-slow" />
           </div>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-4">
             Submit your predictions for the future. Track who got it right. See who achieves BINGO first!
           </p>
+          <Link to="/rules">
+            <Button variant="outline" size="sm" className="gap-2">
+              <BookOpen className="w-4 h-4" />
+              View Rules & Scoring
+            </Button>
+          </Link>
         </header>
 
         {/* Year Tabs */}
