@@ -1,4 +1,5 @@
-import { BingoBoard, BingoPrediction } from "@/types/bingo";
+import { useNavigate } from "react-router-dom";
+import { BingoBoard } from "@/types/bingo";
 import { getCorrectCount } from "@/lib/bingo-storage";
 import { BingoGrid } from "./BingoGrid";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,10 +8,10 @@ import { cn } from "@/lib/utils";
 
 interface BingoBoardCardProps {
   board: BingoBoard;
-  onClick: () => void;
 }
 
-export function BingoBoardCard({ board, onClick }: BingoBoardCardProps) {
+export function BingoBoardCard({ board }: BingoBoardCardProps) {
+  const navigate = useNavigate();
   const predictions = board.predictions || [];
   const correctCount = getCorrectCount(predictions);
   const hasBingo = correctCount >= 5;
@@ -18,7 +19,7 @@ export function BingoBoardCard({ board, onClick }: BingoBoardCardProps) {
   
   return (
     <Card 
-      onClick={onClick}
+      onClick={() => navigate(`/board/${board.id}`)}
       className={cn(
         "cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg border-border bg-card/50 backdrop-blur-sm",
         hasBingo && "ring-2 ring-primary/50 glow-primary"
