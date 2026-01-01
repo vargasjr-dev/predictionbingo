@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { YearTabs } from "@/components/YearTabs";
 import { BingoBoardCard } from "@/components/BingoBoardCard";
 import { CreateBoardDialog } from "@/components/CreateBoardDialog";
-import { ViewBoardDialog } from "@/components/ViewBoardDialog";
 import { getBoardsByYear } from "@/lib/bingo-storage";
 import { BingoBoard } from "@/types/bingo";
 import { Sparkles, Grid3X3, Users } from "lucide-react";
@@ -10,7 +9,6 @@ import { Sparkles, Grid3X3, Users } from "lucide-react";
 const Index = () => {
   const [selectedYear, setSelectedYear] = useState(2026);
   const [boards, setBoards] = useState<BingoBoard[]>([]);
-  const [selectedBoard, setSelectedBoard] = useState<BingoBoard | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadBoards = async () => {
@@ -72,10 +70,7 @@ const Index = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {boards.map((board, index) => (
               <div key={board.id} style={{ animationDelay: `${0.3 + index * 0.1}s` }} className="animate-fade-in">
-                <BingoBoardCard 
-                  board={board} 
-                  onClick={() => setSelectedBoard(board)} 
-                />
+                <BingoBoardCard board={board} />
               </div>
             ))}
           </div>
@@ -88,13 +83,6 @@ const Index = () => {
             <p className="text-muted-foreground mb-6">Be the first to submit your bingo board!</p>
           </div>
         )}
-
-        {/* View Board Dialog */}
-        <ViewBoardDialog 
-          board={selectedBoard} 
-          onClose={() => setSelectedBoard(null)} 
-          onUpdate={loadBoards}
-        />
       </div>
 
       {/* Footer */}
