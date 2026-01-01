@@ -71,7 +71,7 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
       <Dialog open={!!selectedPrediction} onOpenChange={() => setSelectedPrediction(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-lg">Prediction #{selectedPrediction?.position}</DialogTitle>
+            <DialogTitle className="text-lg">Prediction #{(selectedPrediction?.position ?? 0) + 1}</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <p className="text-foreground leading-relaxed">{selectedPrediction?.text || "Empty prediction"}</p>
