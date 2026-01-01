@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { getBoardById, updatePrediction, verifyPassword, hashPassword, updateBoardDetails } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
+import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -379,7 +379,25 @@ const BoardEdit = () => {
             </div>
           </div>
           
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
+            {filledCount === 25 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const shareUrl = `${window.location.origin}/board/${board.id}`;
+                  await navigator.clipboard.writeText(shareUrl);
+                  toast({
+                    title: "Link copied!",
+                    description: "Share it with your friends!",
+                  });
+                }}
+                className="gap-2"
+              >
+                <Share2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Share</span>
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -387,7 +405,7 @@ const BoardEdit = () => {
               className="gap-2"
             >
               <Settings className="w-4 h-4" />
-              Settings
+              <span className="hidden sm:inline">Settings</span>
               {showSettings ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </Button>
             <span className={cn(
