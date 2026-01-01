@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { YearTabs } from "@/components/YearTabs";
 import { BingoBoardCard } from "@/components/BingoBoardCard";
 import { CreateBoardDialog } from "@/components/CreateBoardDialog";
-import { getBoardsByYear } from "@/lib/bingo-storage";
+import { getBoardsByYear, getCorrectCount } from "@/lib/bingo-storage";
 import { BingoBoard } from "@/types/bingo";
 import { Sparkles, Grid3X3, Users, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,19 @@ const Index = () => {
   const loadBoards = async () => {
     setIsLoading(true);
     const loadedBoards = await getBoardsByYear(selectedYear);
-    setBoards(loadedBoards);
+    
+    // Sort by score (correctCount) descending, then by filled count descending
+    const sortedBoards = loadedBoards.sort((a, b) => {
+      const aScore = getCorrectCount(a.predictions || []);
+      const bScore = getCorrectCount(b.predictions || []);
+      const aFilled = (a.predictions || []).filter(p => p.text.trim().length > 0).length;
+      const bFilled = (b.predictions || []).filter(p => p.text.trim().length > 0).length;
+      
+      if (bScore !== aScore) return bScore - aScore;
+      return bFilled - aFilled;
+    });
+    
+    setBoards(sortedBoards);
     setIsLoading(false);
   };
 
