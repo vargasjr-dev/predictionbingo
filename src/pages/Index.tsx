@@ -81,7 +81,7 @@ const Index = () => {
             </div>
             <span className="hidden sm:inline text-muted-foreground/50">•</span>
             <span className="text-sm text-muted-foreground/80">
-              Boards lock January 5th, {selectedYear}
+              Boards lock January 15th, {selectedYear}
             </span>
           </div>
           <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />
