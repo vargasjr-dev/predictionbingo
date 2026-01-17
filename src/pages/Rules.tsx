@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Trophy, Mail, Star, Grid3X3 } from "lucide-react";
+import { ArrowLeft, Trophy, Mail, Star, Grid3X3, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const Rules = () => {
@@ -77,6 +77,48 @@ const Rules = () => {
             <p className="text-sm text-muted-foreground mt-3">
               Pattern continues: +21, +28, +36...
             </p>
+          </div>
+
+          {/* General Strategy */}
+          <div className="bg-card border border-border rounded-xl p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <Target className="w-5 h-5 text-primary" />
+              </div>
+              <h2 className="text-xl font-semibold">General Strategy</h2>
+            </div>
+            <p className="text-muted-foreground leading-relaxed mb-4">
+              Maximize your BINGO potential by strategically placing predictions based on how many BINGOs each position can contribute to:
+            </p>
+            <div className="space-y-3">
+              <div className="flex items-start gap-3 bg-secondary/50 rounded-lg p-3">
+                <div className="w-8 h-8 rounded-full bg-primary/30 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-sm font-bold text-primary">1</span>
+                </div>
+                <div>
+                  <div className="font-medium text-foreground">Center position</div>
+                  <div className="text-sm text-muted-foreground">Place your most likely prediction in the middle — it contributes to <span className="text-primary font-medium">4 possible BINGOs</span> (1 row, 1 column, 2 diagonals)</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 bg-secondary/50 rounded-lg p-3">
+                <div className="w-8 h-8 rounded-full bg-success/30 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-sm font-bold text-success">2</span>
+                </div>
+                <div>
+                  <div className="font-medium text-foreground">Diagonal positions</div>
+                  <div className="text-sm text-muted-foreground">Your next 8 most likely predictions go on the diagonals — each contributes to <span className="text-success font-medium">3 possible BINGOs</span> (1 row, 1 column, 1 diagonal)</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 bg-secondary/50 rounded-lg p-3">
+                <div className="w-8 h-8 rounded-full bg-accent/30 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-sm font-bold text-accent-foreground">3</span>
+                </div>
+                <div>
+                  <div className="font-medium text-foreground">Remaining positions</div>
+                  <div className="text-sm text-muted-foreground">Fill in the rest with your remaining predictions — each contributes to <span className="text-accent-foreground font-medium">2 possible BINGOs</span> (1 row, 1 column)</div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Email updates */}
