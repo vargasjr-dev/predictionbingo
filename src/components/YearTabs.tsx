@@ -20,7 +20,7 @@ export function YearTabs({ selectedYear, onYearChange }: YearTabsProps) {
       return `Creating boards will become available on December 26th, ${year - 1}`;
     }
     if (isActive) {
-      return `Creating and updating boards will lock on January 15th, ${year}`;
+      return `Creating and updating boards will lock on January 20th, ${year}`;
     }
     return null;
   };
