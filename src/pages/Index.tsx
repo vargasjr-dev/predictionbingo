@@ -126,6 +126,7 @@ const Index = () => {
               Vellum
             </a>
           </p>
+          <p>&copy; 2026 VargasJR LLC. All rights reserved.</p>
         </div>
       </footer>
     </div>
