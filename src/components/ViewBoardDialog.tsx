@@ -34,12 +34,12 @@ export function ViewBoardDialog({ board, onClose }: ViewBoardDialogProps) {
   const correctCount = getCorrectCount(board.predictions || []);
   const filledCount = (board.predictions || []).filter(p => p.text.trim()).length;
 
-  const handleUnlock = () => {
+  const handleUnlock = async () => {
     setIsLoading(true);
     
-    if (verifyPassword(board, password)) {
+    if (await verifyPassword(board, password)) {
       onClose();
-      navigate(`/board/${board.id}/edit`, { state: { password } });
+      navigate(`/board/${board.id}/edit`);
     } else {
       toast({
         title: "Wrong password",

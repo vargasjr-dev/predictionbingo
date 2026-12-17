@@ -1,3 +1,4 @@
+import { currentSeason } from "@/lib/season.js";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -11,8 +12,8 @@ interface YearTabsProps {
   onYearChange: (year: number) => void;
 }
 
-const CURRENT_YEAR = 2026;
-const YEARS = Array.from({ length: 11 }, (_, i) => CURRENT_YEAR + i);
+const CURRENT_YEAR = currentSeason();
+const YEARS = Array.from({ length: CURRENT_YEAR - 2026 + 11 }, (_, i) => 2026 + i);
 
 export function YearTabs({ selectedYear, onYearChange }: YearTabsProps) {
   const getTooltipContent = (year: number, isDisabled: boolean, isActive: boolean) => {

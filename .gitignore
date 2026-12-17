@@ -28,3 +28,7 @@ dist-ssr
 .env.*
 !.env.example
 .vercel/
+
+# Private migration exports
+boards.csv
+predictions.csv
