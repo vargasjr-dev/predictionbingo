@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { currentSeason, isOpen } from "@/lib/season.js";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { YearTabs } from "@/components/YearTabs";
 import { BingoBoardCard } from "@/components/BingoBoardCard";
@@ -9,16 +10,19 @@ import { Sparkles, Grid3X3, Users, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const Index = () => {
-  const [selectedYear, setSelectedYear] = useState(2026);
+  const [selectedYear, setSelectedYear] = useState(currentSeason);
   const [boards, setBoards] = useState<BingoBoard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const loadBoards = async () => {
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const loadBoards = useCallback(async () => {
     setIsLoading(true);
     const loadedBoards = await getBoardsByYear(selectedYear);
     
     // Sort by score (correctCount) descending, then by filled count descending
-    const sortedBoards = loadedBoards.sort((a, b) => {
+    setLoadFailed(!loadedBoards);
+    const sortedBoards = (loadedBoards ?? []).sort((a, b) => {
       const aScore = getCorrectCount(a.predictions || []);
       const bScore = getCorrectCount(b.predictions || []);
       const aFilled = (a.predictions || []).filter(p => p.text.trim().length > 0).length;
@@ -30,11 +34,11 @@ const Index = () => {
     
     setBoards(sortedBoards);
     setIsLoading(false);
-  };
+  }, [selectedYear]);
 
   useEffect(() => {
     loadBoards();
-  }, [selectedYear]);
+  }, [loadBoards]);
 
   return (
     <div className="min-h-screen bg-gradient-hero">
@@ -84,7 +88,7 @@ const Index = () => {
               Boards lock January 20th, {selectedYear}
             </span>
           </div>
-          <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />
+          {isOpen(selectedYear) && <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />}
         </div>
 
         {/* Boards Grid */}
@@ -92,6 +96,8 @@ const Index = () => {
           <div className="text-center py-20">
             <div className="animate-pulse text-primary">Loading boards...</div>
           </div>
+        ) : loadFailed ? (
+          <p role="alert">Unable to load boards. Please try again later.</p>
         ) : boards.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {boards.map((board, index) => (
@@ -106,7 +112,7 @@ const Index = () => {
               <Grid3X3 className="w-10 h-10 text-muted-foreground" />
             </div>
             <h3 className="text-xl font-semibold mb-2">No predictions yet for {selectedYear}</h3>
-            <p className="text-muted-foreground mb-6">Be the first to submit your bingo board!</p>
+            <p className="text-muted-foreground mb-6">{isOpen(selectedYear) ? "Be the first to submit your bingo board!" : "Submissions are closed."}</p>
           </div>
         )}
       </div>

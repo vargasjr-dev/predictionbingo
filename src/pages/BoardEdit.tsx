@@ -1,9 +1,10 @@
+import { isOpen } from "@/lib/season.js";
 import { useState, useEffect, useRef } from "react";
-import { useParams, useLocation, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getBoardById, updatePrediction, verifyPassword, hashPassword, updateBoardDetails } from "@/lib/bingo-storage";
+import { getBoardById, updatePrediction, verifyPassword, getSession, updateBoardDetails } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2, Share2 } from "lucide-react";
@@ -20,7 +21,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 const BoardEdit = () => {
   const { id } = useParams<{ id: string }>();
-  const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -31,7 +31,6 @@ const BoardEdit = () => {
   const [savingCells, setSavingCells] = useState<Set<number>>(new Set());
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
-  const [passwordHash, setPasswordHash] = useState("");
   const [passwordError, setPasswordError] = useState(false);
   
   // Settings state
@@ -52,36 +51,38 @@ const BoardEdit = () => {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setIsAuthenticated(false);
     const loadBoard = async () => {
       if (!id) return;
       
       const loadedBoard = await getBoardById(id);
+      if (cancelled) return;
+      setBoard(loadedBoard);
       if (loadedBoard) {
-        setBoard(loadedBoard);
         setPredictions(loadedBoard.predictions || []);
         
         // Initialize settings with current values
         setNewName(loadedBoard.name);
-        setNewEmail(loadedBoard.email || "");
-        
-        // Check if password was passed from creation
-        const statePassword = (location.state as { password?: string })?.password;
-        if (statePassword && verifyPassword(loadedBoard, statePassword)) {
-          setIsAuthenticated(true);
-          setPasswordHash(hashPassword(statePassword));
-        }
+        const session = getSession(id);
+        setNewEmail(session?.email || "");
+        setIsAuthenticated(!!session);
       }
       setIsLoading(false);
     };
 
     loadBoard();
-  }, [id, location.state]);
+    return () => { cancelled = true; };
+  }, [id]);
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (board && verifyPassword(board, password)) {
+    const session = board && await verifyPassword(board, password);
+    setPassword("");
+    if (session) {
+      setNewEmail(session.email || "");
       setIsAuthenticated(true);
-      setPasswordHash(hashPassword(password));
       setPasswordError(false);
     } else {
       setPasswordError(true);
@@ -101,7 +102,7 @@ const BoardEdit = () => {
     setSavingCells(prev => new Set(prev).add(index));
     setEditingIndex(null);
     
-    const success = await updatePrediction(prediction.id, prediction.text, passwordHash);
+    const success = await updatePrediction(id, prediction.id, prediction.text);
     
     setSavingCells(prev => {
       const next = new Set(prev);
@@ -112,9 +113,10 @@ const BoardEdit = () => {
     if (!success) {
       toast({
         title: "Error",
-        description: "Failed to save. Please try again.",
+        description: "Save failed. Copy your changes and unlock the board again.",
         variant: "destructive",
       });
+      return;
     }
 
     // Check if all 25 cells are now filled
@@ -143,7 +145,7 @@ const BoardEdit = () => {
     setSavingCells(prev => new Set(prev).add(mobileEditIndex));
     setMobileEditIndex(null);
     
-    const success = await updatePrediction(prediction.id, mobileEditText, passwordHash);
+    const success = await updatePrediction(id, prediction.id, mobileEditText);
     
     setSavingCells(prev => {
       const next = new Set(prev);
@@ -154,9 +156,10 @@ const BoardEdit = () => {
     if (!success) {
       toast({
         title: "Error",
-        description: "Failed to save. Please try again.",
+        description: "Save failed. Copy your changes and unlock the board again.",
         variant: "destructive",
       });
+      return;
     }
 
     // Check if all 25 cells are now filled
@@ -191,10 +194,10 @@ const BoardEdit = () => {
       return;
     }
 
-    if (newPassword && newPassword.length < 4) {
+    if (newPassword && newPassword.length < 8) {
       toast({
         title: "Password too short",
-        description: "Password must be at least 4 characters.",
+        description: "Password must be at least 8 characters.",
         variant: "destructive",
       });
       return;
@@ -216,7 +219,7 @@ const BoardEdit = () => {
     if (newName.trim() !== board.name) {
       updates.name = newName.trim();
     }
-    if (newEmail.trim() !== (board.email || "")) {
+    if (newEmail.trim() !== (getSession(board.id)?.email || "")) {
       updates.email = newEmail.trim();
     }
     if (newPassword) {
@@ -233,7 +236,7 @@ const BoardEdit = () => {
       return;
     }
 
-    const success = await updateBoardDetails(board.id, passwordHash, updates);
+    const success = await updateBoardDetails(board.id, updates);
     
     setIsSavingSettings(false);
 
@@ -242,14 +245,8 @@ const BoardEdit = () => {
       setBoard(prev => prev ? {
         ...prev,
         name: updates.name || prev.name,
-        email: updates.email !== undefined ? updates.email : prev.email,
       } : null);
-      
-      // If password was changed, update the hash
-      if (newPassword) {
-        setPasswordHash(hashPassword(newPassword));
-      }
-      
+
       // Clear password fields
       setNewPassword("");
       setConfirmNewPassword("");
@@ -287,6 +284,10 @@ const BoardEdit = () => {
         </Button>
       </div>
     );
+  }
+
+  if (!board.editable || !isOpen(board.year)) {
+    return <div className="p-12 text-center">This board is read-only. <Button onClick={() => navigate(`/board/${board.id}`)}>View board</Button></div>;
   }
 
   if (!isAuthenticated) {

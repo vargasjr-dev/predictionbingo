@@ -9,8 +9,7 @@ export interface BingoPrediction {
 export interface BingoBoard {
   id: string;
   name: string;
-  email?: string;
-  password_hash: string;
+  editable: boolean;
   year: number;
   created_at: string;
   updated_at: string;

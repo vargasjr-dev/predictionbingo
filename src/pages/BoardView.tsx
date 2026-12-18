@@ -1,3 +1,4 @@
+import { isOpen } from "@/lib/season.js";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -55,11 +56,11 @@ const BoardView = () => {
   const correctCount = getCorrectCount(board.predictions || []);
   const filledCount = (board.predictions || []).filter(p => p.text.trim()).length;
 
-  const handleUnlock = () => {
+  const handleUnlock = async () => {
     setIsUnlocking(true);
     
-    if (verifyPassword(board, password)) {
-      navigate(`/board/${board.id}/edit`, { state: { password } });
+    if (await verifyPassword(board, password)) {
+      navigate(`/board/${board.id}/edit`);
     } else {
       toast({
         title: "Wrong password",
@@ -121,7 +122,9 @@ const BoardView = () => {
         {/* Action Buttons */}
         <div className="max-w-xl mx-auto space-y-4 animate-fade-in" style={{ animationDelay: '0.2s' }}>
           {/* Unlock/Edit Section */}
-          {showUnlockForm ? (
+          {!isOpen(board.year) || !board.editable ? (
+            <p className="text-center text-muted-foreground">This board is read-only.</p>
+          ) : showUnlockForm ? (
             <div className="flex items-center gap-3 p-4 bg-card border border-border rounded-lg">
               <Lock className="w-5 h-5 text-muted-foreground flex-shrink-0" />
               <Input

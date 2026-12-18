@@ -35,10 +35,10 @@ export function CreateBoardDialog({ year, onCreated }: CreateBoardDialogProps) {
       return;
     }
 
-    if (password.length < 4) {
+    if (password.length < 8) {
       toast({
         title: "Password too short",
-        description: "Password must be at least 4 characters.",
+        description: "Password must be at least 8 characters.",
         variant: "destructive",
       });
       return;
@@ -68,8 +68,7 @@ export function CreateBoardDialog({ year, onCreated }: CreateBoardDialogProps) {
       setOpen(false);
       onCreated();
       
-      // Navigate to the edit page with the password in state
-      navigate(`/board/${board.id}/edit`, { state: { password } });
+      navigate(`/board/${board.id}/edit`);
     } else {
       toast({
         title: "Error",
@@ -115,7 +114,7 @@ export function CreateBoardDialog({ year, onCreated }: CreateBoardDialogProps) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 4 characters"
+                placeholder="At least 8 characters"
                 className="bg-input border-border"
               />
             </div>
