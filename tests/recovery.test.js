@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { createAuth } from "../server/auth.js";
 import { recover } from "../server/recovery.js";
 
 const db = new PGlite();
@@ -20,28 +22,53 @@ function grid(id, email = "", first = randomUUID()) {
 let auth;
 before(async () => {
   for (const file of ["schema", "admin"]) await db.exec(await readFile(`db/${file}.sql`, "utf8"));
-  const [grant] = await db.exec(await readFile("db/grant-admin.sql", "utf8"));
-  auth = "Bearer " + grant.rows[0].admin_key;
   await db.exec(`
     CREATE ROLE bingo_app;
     GRANT USAGE ON SCHEMA bingo TO bingo_app;
     GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions TO bingo_app;
-    GRANT SELECT, INSERT (name, email, legacy_board_id) ON bingo.users TO bingo_app;
+    GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_verified, image, created_at, updated_at),
+      UPDATE (name, email, email_verified, image, updated_at) ON bingo.users TO bingo_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;
     SET ROLE bingo_app;
   `);
 });
 after(() => db.close());
 
-test("every action requires an active admin and the runtime cannot elevate users", async () => {
+test("Better Auth sessions need a manual grant, honor revocation and support sign-out", async () => {
+  const origin = "https://bingo.example.org";
+  const service = createAuth(drizzle(db), origin, randomUUID() + randomUUID());
+  const credentials = { email: "owner@example.com", password: randomUUID() };
+  const post = (path, body, cookie = "") => service.handler(new Request(origin + "/api/auth/" + path, {
+    method: "POST", headers: { "content-type": "application/json", cookie, origin }, body: JSON.stringify(body),
+  }));
+  const cookies = response => response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  const session = cookie => service.api.getSession({ headers: new Headers({ cookie }) });
+
+  const signup = await post("sign-up/email", { ...credentials, name: "Owner", is_admin: true, isAdmin: true });
+  assert.equal(signup.status, 200);
+  const cookie = cookies(signup);
+  const { user } = await session(cookie);
+  auth = user.id;
+  assert.equal((await recover(sql, auth, { action: "status" })).body.isAdmin, false);
   await assert.rejects(db.exec("UPDATE bingo.users SET is_admin = true"), { code: "42501" });
-  await db.exec("RESET ROLE; UPDATE bingo.users SET is_admin = false; SET ROLE bingo_app;");
-  for (const action of ["login", "preview", "import"]) {
-    for (const key of [undefined, auth, "Bearer " + "f".repeat(64)]) {
-      assert.equal((await recover(sql, key, { action })).status, 403);
-    }
+  for (const action of ["preview", "import"]) {
+    assert.equal((await recover(sql, null, { action })).status, 401);
+    assert.equal((await recover(sql, auth, { action })).status, 403);
   }
-  await db.exec("RESET ROLE; UPDATE bingo.users SET is_admin = true; SET ROLE bingo_app;");
-  assert.equal((await recover(sql, auth, { action: "login" })).status, 200);
+  async function grant(value) {
+    await db.exec("RESET ROLE");
+    await sql`UPDATE bingo.users SET is_admin = ${value} WHERE id = ${auth}`;
+    await db.exec("SET ROLE bingo_app");
+  }
+  await grant(true);
+  assert.equal((await recover(sql, (await session(cookie)).user.id, { action: "status" })).body.isAdmin, true);
+  await grant(false);
+  assert.equal((await recover(sql, (await session(cookie)).user.id, { action: "import" })).status, 403);
+  assert.equal((await post("sign-out", {}, cookie)).status, 200);
+  assert.equal(await session(cookie), null);
+  const login = await post("sign-in/email", credentials);
+  assert.equal((await session(cookies(login))).user.id, auth);
+  await grant(true);
 });
 
 test("invalid records, out-of-window boards, privilege columns and partial grids fail closed", async () => {
@@ -55,7 +82,7 @@ test("invalid records, out-of-window boards, privilege columns and partial grids
 test("preview writes nothing, imports link users safely and a repeat skips existing IDs", async () => {
   const id = randomUUID();
   const file = csv(grid(id), grid(randomUUID()), grid(randomUUID(), "Person@example.org"),
-    grid(randomUUID(), "person@example.org"), grid(randomUUID(), "replace-me@example.com"));
+    grid(randomUUID(), "person@example.org"), grid(randomUUID(), "owner@example.com"));
   const preview = await recover(sql, auth, { action: "preview", csv: file });
   assert.equal(preview.body.boards.length, 5);
   assert.deepEqual(await sql`SELECT id FROM bingo.boards`, []);
