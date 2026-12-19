@@ -28,7 +28,33 @@ GRANT SELECT ON bingo.public_boards TO bingo_app;
 
 Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits run from December 26 of the prior year through January 20 inclusive, in UTC.
 
-## Moving existing data
+## Restore boards at /admin
+
+### One-time setup
+
+1. Apply [db/admin.sql](db/admin.sql) as the owner after the base schema. This creates `bingo.users` and adds a nullable user reference to boards. Existing boards remain unchanged. If the Vercel function uses a separate database role, uncomment the limited grant in that file and substitute the actual role name. Keep updates to admin flags and keys restricted to the owner.
+2. Replace `replace-me@example.com` in [db/grant-admin.sql](db/grant-admin.sql) with your own email and run it in Neon. Save the returned `admin_key` in a password manager. This creates or promotes your row, sets `is_admin = true`, and stores only the key digest. Run it again to rotate the key. Only grant access to trusted operators. Do not paste the key into source code, CSVs or chat.
+3. After deployment, visit `/admin` and enter the key. It stays in memory until sign-out or navigation. Every preview and import checks both the key and the current flag. To revoke access, run the following as the database owner with the correct email.
+
+```sql
+UPDATE bingo.users SET is_admin = false, admin_key_hash = NULL
+WHERE email = lower('replace-me@example.com');
+```
+
+### Recovery file
+
+Use one UTF-8 CSV with this header and a row for every cell, including blanks. Keep exports private. The two separate legacy psql exports below have a different format.
+
+```csv
+board_id,name,email,year,board_created_at,board_updated_at,prediction_id,position,text,is_correct,created_at,updated_at
+```
+
+- Use UUIDs, ISO timestamps with a timezone, positions 0–24 and lowercase `true` or `false`. Repeat identical board metadata for all 25 cells. Quote fields containing commas, quotes or newlines. Maximum 100 boards and 1 MiB per upload.
+- Only boards created during the submission window for their year are accepted. Review the source data before uploading. Preview shows names, filled counts and existing boards. Import publishes new boards read-only and skips existing board IDs. A prediction ID conflict rolls back the entire batch.
+- Use a known email only if you have verified the association. Email matches are trimmed and lowercased. Leave the field empty when unavailable. Each anonymous board then gets its own user keyed by the original board ID. Names alone never establish identity. Imported users default to non-admin and cannot sign in with an old password.
+- The users table records admin access and imported board associations. Ordinary gameplay still uses individual board passwords. Only the site owner can grant admin access through Neon.
+
+## Alternative migration with psql
 
 The old Supabase project can still expose emails and reusable password hashes until its access is explicitly revoked. Removing the client from this repo does not change that project. The files in `supabase/` are historical source definitions. Do not apply them to Neon.
 

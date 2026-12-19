@@ -1,0 +1,29 @@
+import { neon } from "@neondatabase/serverless";
+import { recover } from "../server/recovery.js";
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Content-Type", "application/json");
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    res.statusCode = 405;
+    return res.end("{}");
+  }
+  if (req.headers["content-type"]?.split(";")[0] !== "application/json") {
+    res.statusCode = 415;
+    return res.end("{}");
+  }
+
+  try {
+    const sql = neon(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+    const { status, body } = await recover(sql, req.headers.authorization, req.body);
+    res.statusCode = status;
+    res.end(JSON.stringify(body));
+  } catch (error) {
+    const conflict = error.code === "23505";
+    res.statusCode = conflict ? 409 : 500;
+    res.end(JSON.stringify({ error: conflict
+      ? "A record ID conflicts with another import. No changes saved. Preview again."
+      : "Recovery unavailable. Check the database migration and role permissions." }));
+  }
+}
