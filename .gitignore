@@ -32,3 +32,4 @@ dist-ssr
 # Private migration exports
 boards.csv
 predictions.csv
+bingo-originals.csv
