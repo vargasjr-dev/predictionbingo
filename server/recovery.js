@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
 import { isOpen } from "../src/lib/season.js";
@@ -68,15 +67,13 @@ export function parseRecovery(csv) {
   return result;
 }
 
-const denied = { status: 403, body: { error: "An active administrator key is required." } };
+const denied = { status: 403, body: { error: "Administrator access required." } };
 
-export async function recover(sql, authorization, input) {
-  const key = /^Bearer ([0-9a-f]{64})$/.exec(authorization)?.[1];
-  if (!key) return denied;
-  const hash = createHash("sha256").update(key).digest("hex");
-  const [admin] = await sql`SELECT id FROM bingo.users WHERE is_admin AND admin_key_hash = ${hash}`;
+export async function recover(sql, userId, input) {
+  if (!userId) return { status: 401, body: { error: "Please sign in." } };
+  const [admin] = await sql`SELECT id FROM bingo.users WHERE is_admin AND id = ${userId}`;
+  if (input?.action === "status") return { status: 200, body: { userId, isAdmin: !!admin } };
   if (!admin) return denied;
-  if (input?.action === "login") return { status: 200, body: { ok: true } };
   if (!["preview", "import"].includes(input?.action)) return { status: 400, body: { error: "Invalid action." } };
 
   let boards;
@@ -103,23 +100,26 @@ export async function recover(sql, authorization, input) {
     WITH incoming AS (
       SELECT src.* FROM jsonb_to_recordset(${JSON.stringify(boards)}::jsonb)
         AS src(id uuid, name text, email text, year int, created_at timestamptz, updated_at timestamptz, cells jsonb)
-      WHERE EXISTS (SELECT FROM bingo.users WHERE is_admin AND admin_key_hash = ${hash})
+      WHERE EXISTS (SELECT FROM bingo.users WHERE is_admin AND id = ${userId})
         AND NOT EXISTS (SELECT FROM bingo.boards b WHERE b.id = src.id)
     ), identities AS (
       SELECT DISTINCT ON (email, legacy_board_id) name, email, legacy_board_id
       FROM (SELECT name, email, CASE WHEN email IS NULL THEN id END AS legacy_board_id FROM incoming) u
       ORDER BY email, legacy_board_id, name
     ), added AS (
-      INSERT INTO bingo.users (name, email, legacy_board_id)
+      INSERT INTO bingo.users (name, import_email, legacy_board_id)
       SELECT u.name, u.email, u.legacy_board_id FROM identities u
-      WHERE NOT EXISTS (SELECT FROM bingo.users x WHERE x.email = u.email OR x.legacy_board_id = u.legacy_board_id)
-      RETURNING id, email, legacy_board_id
+      WHERE NOT EXISTS (SELECT FROM bingo.users x WHERE x.import_email = u.email OR ((x.email_verified OR x.is_admin) AND x.email = u.email) OR x.legacy_board_id = u.legacy_board_id)
+      RETURNING id, import_email AS email, legacy_board_id
     ), owners AS (
-      SELECT id, email, legacy_board_id FROM bingo.users UNION ALL SELECT * FROM added
+      SELECT id, coalesce(import_email, email) AS email, legacy_board_id, email IS NULL AS imported FROM bingo.users
+      WHERE email IS NULL OR email_verified OR is_admin
+      UNION ALL SELECT *, true FROM added
     ), restored AS (
       INSERT INTO bingo.boards (id, name, email, year, created_at, updated_at, user_id)
       SELECT i.id, i.name, i.email, i.year, i.created_at, i.updated_at,
-        (SELECT id FROM owners WHERE email = i.email OR (i.email IS NULL AND legacy_board_id = i.id))
+        (SELECT id FROM owners WHERE email = i.email OR (i.email IS NULL AND legacy_board_id = i.id)
+         ORDER BY imported DESC LIMIT 1)
       FROM incoming i RETURNING id, user_id
     ), cells AS (
       INSERT INTO bingo.predictions (id, board_id, position, text, is_correct, created_at, updated_at)
@@ -132,7 +132,7 @@ export async function recover(sql, authorization, input) {
     SELECT (SELECT count(*)::int FROM restored) AS imported,
            (SELECT count(*)::int FROM added) AS users,
            (SELECT count(*)::int FROM cells) AS cells,
-           EXISTS (SELECT FROM bingo.users WHERE is_admin AND admin_key_hash = ${hash}) AS authorized`;
+           EXISTS (SELECT FROM bingo.users WHERE is_admin AND id = ${userId}) AS authorized`;
   if (!result.authorized) return denied;
   return { status: 200, body: { ...result, skipped: boards.length - result.imported } };
 }

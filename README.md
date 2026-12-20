@@ -32,14 +32,10 @@ Public reads use a view that omits email, password hashes and session data. New 
 
 ### One-time setup
 
-1. Apply [db/admin.sql](db/admin.sql) as the owner after the base schema. This creates `bingo.users` and adds a nullable user reference to boards. Existing boards remain unchanged. If the Vercel function uses a separate database role, uncomment the limited grant in that file and substitute the actual role name. Keep updates to admin flags and keys restricted to the owner.
-2. Replace `replace-me@example.com` in [db/grant-admin.sql](db/grant-admin.sql) with your own email and run it in Neon. Save the returned `admin_key` in a password manager. This creates or promotes your row, sets `is_admin = true`, and stores only the key digest. Run it again to rotate the key. Only grant access to trusted operators. Do not paste the key into source code, CSVs or chat.
-3. After deployment, visit `/admin` and enter the key. It stays in memory until sign-out or navigation. Every preview and import checks both the key and the current flag. To revoke access, run the following as the database owner with the correct email.
-
-```sql
-UPDATE bingo.users SET is_admin = false, admin_key_hash = NULL
-WHERE email = lower('replace-me@example.com');
-```
+1. Run [db/admin.sql](db/admin.sql) **once** as the Neon schema owner after the base schema. It handles both a fresh installation and the previous admin-key schema. Existing board links are preserved. The migration invalidates old keys, resets legacy admin flags and moves previous contact emails to `import_email`. If Vercel uses a separate role, uncomment the grants at the bottom and substitute the actual role name.
+2. Set `BETTER_AUTH_SECRET` in Vercel to a server-only random value generated with `openssl rand -base64 32`. Use separate secrets and databases for production and previews. The production origin defaults to `https://bingo.vargasjr.dev`. For local development or a preview set `BETTER_AUTH_URL` to its exact origin. Redeploy after changing variables.
+3. Open `/admin`, choose **Create an account** and sign up with your email and a password of at least 12 characters. New accounts have no privileges. Registration does not verify email addresses. Only promote the UUID shown in your own signed-in session. Under **For the database owner**, copy the generated statement and run it in Neon.
+4. Click **Check access again**. Every status, preview and import checks the current database flag. Revoke it by setting `is_admin = false` on that same row. Neither change requires signing in again.
 
 ### Recovery file
 
@@ -51,7 +47,7 @@ board_id,name,email,year,board_created_at,board_updated_at,prediction_id,positio
 
 - Use UUIDs, ISO timestamps with a timezone, positions 0–24 and lowercase `true` or `false`. Repeat identical board metadata for all 25 cells. Quote fields containing commas, quotes or newlines. Maximum 100 boards and 1 MiB per upload.
 - Only boards created during the submission window for their year are accepted. Review the source data before uploading. Preview shows names, filled counts and existing boards. Import publishes new boards read-only and skips existing board IDs. A prediction ID conflict rolls back the entire batch.
-- Use a known email only if you have verified the association. Email matches are trimmed and lowercased. Leave the field empty when unavailable. Each anonymous board then gets its own user keyed by the original board ID. Names alone never establish identity. Imported users default to non-admin and cannot sign in with an old password.
+- Use a known email only if you have verified the association. Email matches are trimmed and lowercased. The importer prefers existing import contacts and only considers verified or manually promoted login accounts. Leave the field empty when unavailable. Each anonymous board then gets its own user keyed by the original board ID. Names alone never establish identity. Imported users default to non-admin and cannot sign in with an old password.
 - The users table records admin access and imported board associations. Ordinary gameplay still uses individual board passwords. Only the site owner can grant admin access through Neon.
 
 ## Alternative migration with psql

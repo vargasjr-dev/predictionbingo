@@ -1,3 +1,5 @@
+import { fromNodeHeaders } from "better-auth/node";
+import { getAuth } from "../server/auth.js";
 import { neon } from "@neondatabase/serverless";
 import { recover } from "../server/recovery.js";
 
@@ -15,8 +17,9 @@ export default async function handler(req, res) {
   }
 
   try {
+    const session = await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) });
     const sql = neon(process.env.DATABASE_URL || process.env.POSTGRES_URL);
-    const { status, body } = await recover(sql, req.headers.authorization, req.body);
+    const { status, body } = await recover(sql, session?.user.id, req.body);
     res.statusCode = status;
     res.end(JSON.stringify(body));
   } catch (error) {
