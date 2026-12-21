@@ -85,7 +85,7 @@ const BoardView = () => {
         <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-float" style={{ animationDelay: '-3s' }} />
       </div>
 
-      <div className="relative container mx-auto px-4 py-8">
+      <div className="relative container mx-auto px-4 pb-8 pt-4 sm:pt-6">
         {/* Back Button */}
         <Button 
           onClick={() => navigate("/")} 

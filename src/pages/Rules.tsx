@@ -11,7 +11,7 @@ const Rules = () => {
         <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-float" style={{ animationDelay: '-3s' }} />
       </div>
 
-      <div className="relative container mx-auto px-4 py-12 max-w-3xl">
+      <div className="relative container mx-auto px-4 pb-12 pt-4 sm:pt-6 max-w-3xl">
         {/* Back button */}
         <Link to="/">
           <Button variant="ghost" className="mb-8 gap-2">
