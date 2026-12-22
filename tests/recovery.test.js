@@ -108,3 +108,32 @@ test("a prediction conflict rolls back the entire upload including users", async
   assert.deepEqual(await sql`SELECT id FROM bingo.boards WHERE id = ${id}`, []);
   assert.deepEqual(await sql`SELECT id FROM bingo.users WHERE legacy_board_id = ${id}`, []);
 });
+
+test("both production domains accept local auth requests and reject unrelated origins", async () => {
+  const domains = ["https://bingo.vargasjr.dev", "https://predictionbingo.vercel.app"];
+  for (const baseURL of domains) {
+    const service = createAuth(drizzle(db), baseURL, randomUUID() + randomUUID());
+    const post = (origin, action, body, cookie = "") => service.handler(new Request(origin + "/api/auth/" + action, {
+      method: "POST", headers: { "content-type": "application/json", origin, cookie }, body: JSON.stringify(body),
+    }));
+    const cookie = response => response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+    for (const origin of domains) {
+      const credentials = { name: "Player", email: randomUUID() + "@example.org", password: randomUUID() };
+      const signup = await post(origin, "sign-up/email", credentials);
+      assert.equal(signup.status, 200, `Signup on ${origin} with base ${baseURL}`);
+      assert.doesNotMatch(signup.headers.get("set-cookie"), /;\s*domain=/i);
+      assert.match(signup.headers.get("set-cookie"), /;\s*secure/i);
+      const session = await service.api.getSession({ headers: new Headers({ cookie: cookie(signup), host: new URL(origin).host }) });
+      assert.equal(session.user.email, credentials.email);
+      assert.equal((await post(origin, "sign-out", {}, cookie(signup))).status, 200);
+      const login = await post(origin, "sign-in/email", credentials);
+      assert.equal(login.status, 200);
+      assert.equal((await post(origin, "sign-out", {}, cookie(login))).status, 200);
+    }
+    const rejected = await service.handler(new Request(baseURL + "/api/auth/sign-up/email", {
+      method: "POST", headers: { "content-type": "application/json", origin: "https://another-project.vercel.app" },
+      body: JSON.stringify({ name: "Player", email: "rejected@example.org", password: randomUUID() }),
+    }));
+    assert.equal(rejected.status, 403);
+  }
+});
