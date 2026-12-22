@@ -32,10 +32,14 @@ const verification = bingo.table("verifications", {
   expiresAt: time("expires_at").notNull(),
 });
 
+const productionHosts = ["bingo.vargasjr.dev", "predictionbingo.vercel.app"];
+
 export function createAuth(db, baseURL, secret) {
+  // Resolve the origin per request, even when a warm function serves both domains.
+  const production = !baseURL || productionHosts.includes(new URL(baseURL).hostname);
   return betterAuth({
     appName: "Prediction Bingo",
-    baseURL,
+    baseURL: production ? { allowedHosts: productionHosts, protocol: "https" } : baseURL,
     secret,
     database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification } }),
     advanced: { database: { generateId: "uuid" }, cookiePrefix: "bingo" },
@@ -49,7 +53,7 @@ export function getAuth() {
     const { DATABASE_URL, POSTGRES_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL } = process.env;
     if (!BETTER_AUTH_SECRET || BETTER_AUTH_SECRET.length < 32) throw new Error("Configure BETTER_AUTH_SECRET");
     instance = createAuth(drizzle(DATABASE_URL || POSTGRES_URL),
-      BETTER_AUTH_URL || "https://bingo.vargasjr.dev", BETTER_AUTH_SECRET);
+      process.env.VERCEL_ENV === "production" ? undefined : BETTER_AUTH_URL, BETTER_AUTH_SECRET);
   }
   return instance;
 }
