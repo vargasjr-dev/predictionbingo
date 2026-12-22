@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { LoginForm } from "@/components/LoginForm";
+import { post, useAccount } from "@/hooks/use-account";
 import { Link } from "react-router-dom";
 import { ArrowLeft, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,79 +10,24 @@ import { Label } from "@/components/ui/label";
 type Preview = { id: string; name: string; year: number; filled: number; exists: boolean };
 type Result = { imported: number; users: number; cells: number; skipped: number };
 
-function post(url: string, data: object) {
-  return fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
+export default function Admin() {
+  const { data: account, isPending: checking, isError, refetch } = useAccount();
+  return <AdminPanel key={account?.userId} account={account} checking={checking}
+    isError={isError} checkAccess={() => refetch()} />;
 }
 
-export default function Admin() {
-  const [account, setAccount] = useState<{ userId: string; isAdmin: boolean } | null>(null);
-  const [checking, setChecking] = useState(true);
-  const [register, setRegister] = useState(false);
+function AdminPanel({ account, checking, isError, checkAccess }: {
+  account: ReturnType<typeof useAccount>["data"];
+  checking: boolean;
+  isError: boolean;
+  checkAccess: () => Promise<unknown>;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [csv, setCsv] = useState("");
   const [boards, setBoards] = useState<Preview[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const pending = boards.filter(b => !b.exists).length;
-
-  async function checkAccess() {
-    setChecking(true);
-    setError("");
-    try {
-      const response = await post("/api/admin", { action: "status" });
-      if (response.status === 401) return setAccount(null);
-      if (!response.ok) throw new Error();
-      setAccount(await response.json());
-    } catch {
-      setAccount(null);
-      setError("Unable to check access. Please reload the page.");
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  useEffect(() => { void checkAccess(); }, []);
-
-  async function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
-    setBusy(true);
-    setError("");
-    try {
-      const response = await post(register ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", fields);
-      if (!response.ok) {
-        setError(register ? "Could not create account. Try signing in." : "Sign-in failed. Check your email and password.");
-        return;
-      }
-      await checkAccess();
-    } catch {
-      setError("Unable to connect. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function signOut() {
-    setBusy(true);
-    try {
-      const response = await post("/api/auth/sign-out", {});
-      if (!response.ok) throw new Error();
-      setAccount(null);
-      setCsv("");
-      setBoards([]);
-      setResult(null);
-      setRegister(false);
-      setError("");
-    } catch {
-      setError("Unable to sign out. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,13 +70,12 @@ export default function Admin() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-hero px-5 py-12">
+    <main className="min-h-screen bg-gradient-hero px-5 pb-12 pt-4 sm:pt-6">
       <div className="mx-auto max-w-2xl space-y-8">
-        <div className="flex items-center justify-between">
+        <div className="h-10 flex items-center">
           <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary">
             <ArrowLeft size={16} /> Prediction Bingo
           </Link>
-          {account && <Button variant="outline" disabled={busy} onClick={signOut}>Sign out</Button>}
         </div>
         <header>
           <p className="text-sm font-mono uppercase tracking-widest text-primary">Administration</p>
@@ -139,28 +85,10 @@ export default function Admin() {
         {checking ? (
           <p role="status">Checking access…</p>
         ) : !account ? (
-          <form className="rounded-xl border bg-card p-6 space-y-5" onSubmit={authenticate}>
-            <h2 className="text-xl font-semibold">{register ? "Create an account" : "Sign in"}</h2>
-            {register && <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" name="name" autoComplete="name" required maxLength={150} />
-            </div>}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" autoComplete="email" type="email" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" name="password" type="password" required minLength={12}
-                autoComplete={register ? "new-password" : "current-password"} />
-              {register && <p className="text-sm text-muted-foreground">Use at least 12 characters.</p>}
-            </div>
-            <Button type="submit" className="w-full" disabled={busy}>{register ? "Create account" : "Sign in"}</Button>
-            <Button type="button" variant="link" className="w-full" disabled={busy}
-              onClick={() => { setRegister(!register); setError(""); }}>
-              {register ? "Already registered? Sign in" : "Create an account"}
-            </Button>
-          </form>
+          <section className="rounded-xl border bg-card p-6">
+            {isError && <p role="alert" className="mb-4 text-red-300">Unable to check your session.</p>}
+            <LoginForm />
+          </section>
         ) : !account.isAdmin ? (
           <section className="rounded-xl border bg-card p-6 space-y-5">
             <h2 className="text-xl font-semibold">Administrator access required</h2>
