@@ -16,14 +16,25 @@ npm run build
 
 For full-stack development, initialize a disposable Neon branch as described below. Copy `.env.example` to `.env.local`, set `DATABASE_URL` to its direct Neon connection string with TLS, and run `npx vercel dev` from the project root. The Vercel function also accepts `POSTGRES_URL` when `DATABASE_URL` is absent. Never use a `VITE_` prefix for either. Plain `npm run dev` and `npm run preview` serve only the frontend.
 
-## Database setup
+## Database migrations
 
-Apply `db/schema.sql` once as the migration owner in the chosen database. It creates a fresh schema and stops on a name collision. Use a dedicated runtime role with no access to other apps' private data. After creating the role, grant it the following privileges, substituting its name for `bingo_app`.
+[DB Migrate](.github/workflows/db-migrate.yml) runs on pushes to `main` that change migrations, the runner, the workflow or npm dependencies. It runs tests against embedded Postgres before applying pending SQL to Neon. The workflow also supports **Run workflow** on `main` to retry after a configuration failure. Vercel deploys independently, so check the Actions result when shipping schema changes.
+
+The GitHub Actions `Production` job uses `DATABASE_URL` or, if absent, `POSTGRES_URL`. Configure the secret with a direct Neon connection for the schema owner targeting the same branch and database as Vercel production. GitHub cannot automatically read Vercel environment variables. Keep production credentials out of PR jobs.
+
+For development, run `npm run db:migrate` with a disposable Neon branch URL in the shell environment. The first run initializes an empty database or adopts existing bingo tables. Legacy admin keys are retired and their contacts are separated from login identities. Existing Better Auth accounts and grants are preserved.
+
+Add new migrations as consecutive files such as `db/migrations/003_description.sql`. Leave transaction control to the runner. A transaction-level advisory lock serializes runs, and `bingo.schema_migrations` records the filename and checksum. Changes to previously applied files fail the run. The CSV and Supabase utilities in `db/` are excluded.
+
+If Vercel uses a separate runtime role, grant it these privileges after initialization, substituting its name for `bingo_app`.
 
 ```sql
 GRANT USAGE ON SCHEMA bingo TO bingo_app;
 GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions TO bingo_app;
 GRANT SELECT ON bingo.public_boards TO bingo_app;
+GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_verified, image, created_at, updated_at),
+  UPDATE (name, email, email_verified, image, updated_at) ON bingo.users TO bingo_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;
 ```
 
 Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits run from December 26 of the prior year through January 20 inclusive, in UTC.
@@ -32,7 +43,7 @@ Public reads use a view that omits email, password hashes and session data. New 
 
 ### One-time setup
 
-1. Run [db/admin.sql](db/admin.sql) **once** as the Neon schema owner after the base schema. It handles both a fresh installation and the previous admin-key schema. Existing board links are preserved. The migration invalidates old keys, resets legacy admin flags and moves previous contact emails to `import_email`. If Vercel uses a separate role, uncomment the grants at the bottom and substitute the actual role name.
+1. Confirm **DB Migrate** succeeded on `main`.
 2. Set `BETTER_AUTH_SECRET` in Vercel to a server-only random value generated with `openssl rand -base64 32`. Use separate secrets and databases for production and previews. Production accepts both `https://predictionbingo.vercel.app` and `https://bingo.vargasjr.dev` without a `BETTER_AUTH_URL` override. They share the same accounts, but cookies are host-only. Sign in separately on each domain. For local development or a preview set `BETTER_AUTH_URL` to its exact origin. Redeploy after changing variables.
 3. Open `/admin`, choose **Create an account** and sign up with your email and a password of at least 12 characters. New accounts have no privileges. Registration does not verify email addresses. Only promote the UUID shown in your own signed-in session. Under **For the database owner**, copy the generated statement and run it in Neon.
 4. Click **Check access again**. Every status, preview and import checks the current database flag. Revoke it by setting `is_admin = false` on that same row. Neither change requires signing in again.

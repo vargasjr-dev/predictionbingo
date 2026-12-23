@@ -1,3 +1,4 @@
+import { migrate } from "../scripts/migrate.js";
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -10,7 +11,7 @@ const sql = async (parts, ...args) => (await db.sql(parts, ...args)).rows;
 const call = (payload, when = "2027-01-15") => boards(sql, payload, Date.parse(when));
 const create = { action: "create", name: "Player", year: 2027, email: "owner@example.org", password: "a private phrase" };
 
-before(async () => db.exec(await readFile("db/schema.sql", "utf8")));
+before(async () => migrate(db));
 after(() => db.close());
 
 test("creation and edits respect the UTC submission window", async () => {

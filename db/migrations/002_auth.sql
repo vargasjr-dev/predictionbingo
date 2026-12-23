@@ -1,5 +1,3 @@
--- Run once as schema owner after schema.sql, with or without the previous admin-key setup.
-BEGIN;
 CREATE TABLE IF NOT EXISTS bingo.users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
@@ -10,18 +8,31 @@ CREATE TABLE IF NOT EXISTS bingo.users (
 );
 ALTER TABLE bingo.boards ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES bingo.users(id);
 ALTER TABLE bingo.users
-  ADD COLUMN import_email text UNIQUE,
-  ADD COLUMN email_verified boolean NOT NULL DEFAULT false,
-  ADD COLUMN image text,
-  ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
-  DROP CONSTRAINT IF EXISTS users_check,
-  DROP COLUMN IF EXISTS admin_key_hash;
--- Old contact addresses are not login identities. Keep their board references intact.
-UPDATE bingo.users SET import_email = email, email = NULL, is_admin = false;
-ALTER TABLE bingo.users ADD CONSTRAINT user_identity CHECK
-  (email IS NOT NULL OR import_email IS NOT NULL OR legacy_board_id IS NOT NULL);
+  ADD COLUMN IF NOT EXISTS import_email text UNIQUE,
+  ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS image text,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
-CREATE TABLE bingo.sessions (
+-- Only the legacy key-based schema needs contact conversion. Never reset
+-- login emails or admin grants when adopting an existing Better Auth database.
+DO $upgrade$
+BEGIN
+  IF EXISTS (
+    SELECT FROM information_schema.columns
+    WHERE table_schema = 'bingo' AND table_name = 'users' AND column_name = 'admin_key_hash'
+  ) THEN
+    ALTER TABLE bingo.users DROP CONSTRAINT IF EXISTS users_check, DROP COLUMN admin_key_hash;
+    UPDATE bingo.users SET import_email = email, email = NULL, is_admin = false;
+  END IF;
+  IF NOT EXISTS (
+    SELECT FROM pg_constraint WHERE conrelid = 'bingo.users'::regclass AND conname = 'user_identity'
+  ) THEN
+    ALTER TABLE bingo.users ADD CONSTRAINT user_identity CHECK
+      (email IS NOT NULL OR import_email IS NOT NULL OR legacy_board_id IS NOT NULL);
+  END IF;
+END $upgrade$;
+
+CREATE TABLE IF NOT EXISTS bingo.sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES bingo.users(id) ON DELETE CASCADE,
   token text UNIQUE NOT NULL,
@@ -31,8 +42,8 @@ CREATE TABLE bingo.sessions (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ON bingo.sessions(user_id);
-CREATE TABLE bingo.accounts (
+CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON bingo.sessions(user_id);
+CREATE TABLE IF NOT EXISTS bingo.accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES bingo.users(id) ON DELETE CASCADE,
   account_id text NOT NULL,
@@ -48,8 +59,8 @@ CREATE TABLE bingo.accounts (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(provider_id, account_id)
 );
-CREATE INDEX ON bingo.accounts(user_id);
-CREATE TABLE bingo.verifications (
+CREATE INDEX IF NOT EXISTS accounts_user_id_idx ON bingo.accounts(user_id);
+CREATE TABLE IF NOT EXISTS bingo.verifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   identifier text NOT NULL,
   value text NOT NULL,
@@ -57,11 +68,5 @@ CREATE TABLE bingo.verifications (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ON bingo.verifications(identifier);
+CREATE INDEX IF NOT EXISTS verifications_identifier_idx ON bingo.verifications(identifier);
 REVOKE ALL ON bingo.users, bingo.sessions, bingo.accounts, bingo.verifications FROM PUBLIC;
-
--- For a dedicated Vercel role, uncomment these grants and substitute its actual name.
--- GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_verified, image, created_at, updated_at),
---   UPDATE (name, email, email_verified, image, updated_at) ON bingo.users TO bingo_app;
--- GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;
-COMMIT;

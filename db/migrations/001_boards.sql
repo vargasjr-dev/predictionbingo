@@ -1,8 +1,6 @@
-BEGIN;
-CREATE SCHEMA bingo;
 REVOKE ALL ON SCHEMA bingo FROM PUBLIC;
 
-CREATE TABLE bingo.boards (
+CREATE TABLE IF NOT EXISTS bingo.boards (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
   email text,
@@ -16,9 +14,9 @@ CREATE TABLE bingo.boards (
   attempts integer NOT NULL DEFAULT 0,
   attempts_until timestamptz
 );
-CREATE INDEX ON bingo.boards (year, created_at DESC);
+CREATE INDEX IF NOT EXISTS boards_year_created_at_idx ON bingo.boards (year, created_at DESC);
 
-CREATE TABLE bingo.predictions (
+CREATE TABLE IF NOT EXISTS bingo.predictions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   board_id uuid NOT NULL REFERENCES bingo.boards(id) ON DELETE CASCADE,
   position integer NOT NULL CHECK (position BETWEEN 0 AND 24),
@@ -29,7 +27,7 @@ CREATE TABLE bingo.predictions (
   UNIQUE (board_id, position)
 );
 
-CREATE VIEW bingo.public_boards AS
+CREATE OR REPLACE VIEW bingo.public_boards AS
 SELECT b.id, b.name, b.year, b.created_at, b.updated_at,
   b.password_hash IS NOT NULL AS editable,
   (SELECT json_agg(json_build_object(
@@ -37,4 +35,3 @@ SELECT b.id, b.name, b.year, b.created_at, b.updated_at,
     'text', p.text, 'is_correct', p.is_correct
   ) ORDER BY p.position) FROM bingo.predictions p WHERE p.board_id = b.id) AS predictions
 FROM bingo.boards b;
-COMMIT;
