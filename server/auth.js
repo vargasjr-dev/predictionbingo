@@ -1,3 +1,4 @@
+import { databaseUrl } from "./database-url.js";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { toNodeHandler } from "better-auth/node";
@@ -50,9 +51,9 @@ export function createAuth(db, baseURL, secret) {
 let instance;
 export function getAuth() {
   if (!instance) {
-    const { DATABASE_URL, POSTGRES_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL } = process.env;
+    const { BETTER_AUTH_SECRET, BETTER_AUTH_URL } = process.env;
     if (!BETTER_AUTH_SECRET || BETTER_AUTH_SECRET.length < 32) throw new Error("Configure BETTER_AUTH_SECRET");
-    instance = createAuth(drizzle(DATABASE_URL || POSTGRES_URL),
+    instance = createAuth(drizzle(databaseUrl()),
       process.env.VERCEL_ENV === "production" ? undefined : BETTER_AUTH_URL, BETTER_AUTH_SECRET);
   }
   return instance;

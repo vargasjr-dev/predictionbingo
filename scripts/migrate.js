@@ -1,3 +1,4 @@
+import { databaseUrl } from "../server/database-url.js";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { Client } from "@neondatabase/serverless";
@@ -42,8 +43,7 @@ export async function migrate(db, folder = directory) {
 }
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (!connectionString) throw new Error("Set DATABASE_URL or POSTGRES_URL for the production Neon database.");
+  const connectionString = databaseUrl();
   const client = new Client({ connectionString });
   await client.connect();
   try {

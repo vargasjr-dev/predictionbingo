@@ -14,13 +14,13 @@ npm test
 npm run build
 ```
 
-For full-stack development, initialize a disposable Neon branch as described below. Copy `.env.example` to `.env.local`, set `DATABASE_URL` to its direct Neon connection string with TLS, and run `npx vercel dev` from the project root. The Vercel function also accepts `POSTGRES_URL` when `DATABASE_URL` is absent. Never use a `VITE_` prefix for either. Plain `npm run dev` and `npm run preview` serve only the frontend.
+For full-stack development, initialize a disposable Neon branch as described below. Copy `.env.example` to `.env.local`, set `DATABASE_URL` to its direct Neon connection string with TLS, and run `npx vercel dev` from the project root. Never prefix `DATABASE_URL` with `VITE_`. Plain `npm run dev` and `npm run preview` serve only the frontend.
 
 ## Database migrations
 
 [DB Migrate](.github/workflows/db-migrate.yml) runs on pushes to `main` that change migrations, the runner, the workflow or npm dependencies. It runs tests against embedded Postgres before applying pending SQL to Neon. The workflow also supports **Run workflow** on `main` to retry after a configuration failure. Vercel deploys independently, so check the Actions result when shipping schema changes.
 
-The GitHub Actions `Production` job uses `DATABASE_URL` or, if absent, `POSTGRES_URL`. Configure the secret with a direct Neon connection for the schema owner targeting the same branch and database as Vercel production. GitHub cannot automatically read Vercel environment variables. Keep production credentials out of PR jobs.
+Both Vercel and the GitHub Actions `Production` job require `DATABASE_URL`. Configure the secret with a direct Neon connection for the schema owner targeting the same branch and database as Vercel production. GitHub cannot automatically read Vercel environment variables. Keep production credentials out of PR jobs.
 
 For development, run `npm run db:migrate` with a disposable Neon branch URL in the shell environment. The first run initializes an empty database or adopts existing bingo tables. Legacy admin keys are retired and their contacts are separated from login identities. Existing Better Auth accounts and grants are preserved.
 

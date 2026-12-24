@@ -6,6 +6,7 @@ on:
     paths:
       - "db/migrations/**"
       - "scripts/migrate.js"
+      - "server/database-url.js"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/db-migrate.yml"
@@ -33,5 +34,5 @@ jobs:
         run: npm test
       - name: Apply pending migrations to Neon
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.POSTGRES_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run db:migrate
