@@ -16,15 +16,13 @@ npm run build
 
 For full-stack development, initialize a disposable Neon branch as described below. Copy `.env.example` to `.env.local`, set `DATABASE_URL` to its direct Neon connection string with TLS, and run `npx vercel dev` from the project root. Never prefix `DATABASE_URL` with `VITE_`. Plain `npm run dev` and `npm run preview` serve only the frontend.
 
-## Database migrations
+## Database schema
 
-[DB Migrate](.github/workflows/db-migrate.yml) runs on pushes to `main` that change migrations, the runner, the workflow or npm dependencies. It runs tests against embedded Postgres before applying pending SQL to Neon. The workflow also supports **Run workflow** on `main` to retry after a configuration failure. Vercel deploys independently, so check the Actions result when shipping schema changes.
+Edit [data/schema.ts](data/schema.ts) for database changes. [DB Push](.github/workflows/db-push.yml) runs on merges to `main` that change the schema, Drizzle config, push script, database URL helper, workflow or npm dependencies. After testing against embedded Postgres, it runs `npm run db:push` using Drizzle Kit’s `pushSchema` in a transaction scoped to the `bingo` schema. Vercel deploys independently. Check the Actions result and use **Run workflow** on `main` to retry.
 
-Both Vercel and the GitHub Actions `Production` job require `DATABASE_URL`. Configure the secret with a direct Neon connection for the schema owner targeting the same branch and database as Vercel production. GitHub cannot automatically read Vercel environment variables. Keep production credentials out of PR jobs.
+Both Vercel and the GitHub Actions `Production` job require `DATABASE_URL`. Configure the Actions secret with a direct Neon connection for the schema owner targeting the same branch and database as Vercel production. GitHub cannot automatically read Vercel environment variables.
 
-For development, run `npm run db:migrate` with a disposable Neon branch URL in the shell environment. The first run initializes an empty database or adopts existing bingo tables. Legacy admin keys are retired and their contacts are separated from login identities. Existing Better Auth accounts and grants are preserved.
-
-Add new migrations as consecutive files such as `db/migrations/003_description.sql`. Leave transaction control to the runner. A transaction-level advisory lock serializes runs, and `bingo.schema_migrations` records the filename and checksum. Changes to previously applied files fail the run. The CSV and Supabase utilities in `db/` are excluded.
+For local development use Node 24 and run `npm run db:push` with a disposable Neon branch URL in the shell environment. The push stops on data loss warnings or a legacy `admin_key_hash` column. Legacy contacts must be separated from login identities and key-based grants retired before enabling Better Auth on such a database.
 
 If Vercel uses a separate runtime role, grant it these privileges after initialization, substituting its name for `bingo_app`.
 
@@ -43,7 +41,7 @@ Public reads use a view that omits email, password hashes and session data. New 
 
 ### One-time setup
 
-1. Confirm **DB Migrate** succeeded on `main`.
+1. Confirm **DB Push** succeeded on `main`.
 2. Set `BETTER_AUTH_SECRET` in Vercel to a server-only random value generated with `openssl rand -base64 32`. Use separate secrets and databases for production and previews. Production accepts both `https://predictionbingo.vercel.app` and `https://bingo.vargasjr.dev` without a `BETTER_AUTH_URL` override. They share the same accounts, but cookies are host-only. Sign in separately on each domain. For local development or a preview set `BETTER_AUTH_URL` to its exact origin. Redeploy after changing variables.
 3. Open `/admin`, choose **Create an account** and sign up with your email and a password of at least 12 characters. New accounts have no privileges. Registration does not verify email addresses. Only promote the UUID shown in your own signed-in session. Under **For the database owner**, copy the generated statement and run it in Neon.
 4. Click **Check access again**. Every status, preview and import checks the current database flag. Revoke it by setting `is_admin = false` on that same row. Neither change requires signing in again.
@@ -63,12 +61,12 @@ board_id,name,email,year,board_created_at,board_updated_at,prediction_id,positio
 
 ## Alternative migration with psql
 
-The old Supabase project can still expose emails and reusable password hashes until its access is explicitly revoked. Removing the client from this repo does not change that project. The files in `supabase/` are historical source definitions. Do not apply them to Neon.
+The old Supabase project can still expose emails and reusable password hashes until its access is explicitly revoked. Removing the client from this repo does not change that project. The [Lovable source definitions](https://github.com/vargasjr-dev/predictionbingo/tree/ca759e16108fd305bcbef6f6333f95edde30b9f7/supabase) are archived in Git history. The one-time psql utilities in `scripts/legacy/` never run in DB Push.
 
 1. Verify the source and target database identities, take backups and rehearse with an isolated target. Use dedicated owner connections in psql. Keep exports outside the repository in a private directory with restrictive permissions. The CSV files contain personal data.
-2. When ready to stop the old client, run `psql -X -v ON_ERROR_STOP=1 -f /path/to/db/retire-supabase.sql` against **Supabase only**. This removes anonymous and authenticated grants on both tables, the view and the legacy board functions. Check for other grants or integrations in the live project, stop service-role writers and confirm the old public API cannot read or modify boards.
-3. From the private directory run `psql -X -f /path/to/db/export.sql` against **Supabase**. It writes both CSVs from one snapshot without password hashes. Record both row counts.
-4. From that directory run `psql -X -f /path/to/db/import.sql` against the initialized **Neon** database as the migration owner. The transaction preserves IDs, timestamps, positions and scores. Duplicate IDs, invalid positions, missing parents or incomplete boards abort the import. Compare both counts with the export, check known board links and securely remove temporary exports.
+2. When ready to stop the old client, run `psql -X -v ON_ERROR_STOP=1 -f /path/to/scripts/legacy/retire-supabase.sql` against **Supabase only**. This removes anonymous and authenticated grants on both tables, the view and the legacy board functions. Check for other grants or integrations in the live project, stop service-role writers and confirm the old public API cannot read or modify boards.
+3. From the private directory run `psql -X -f /path/to/scripts/legacy/export.sql` against **Supabase**. It writes both CSVs from one snapshot without password hashes. Record both row counts.
+4. From that directory run `psql -X -f /path/to/scripts/legacy/import.sql` against the initialized **Neon** database as the migration owner. The transaction preserves IDs, timestamps, positions and scores. Duplicate IDs, invalid positions, missing parents or incomplete boards abort the import. Compare both counts with the export, check known board links and securely remove temporary exports.
 5. Imported boards are read-only. Treat all old hashes as compromised. Restoring edit access would require independent ownership verification and a new password. No self-service recovery is included.
 
 ## Vercel rollout

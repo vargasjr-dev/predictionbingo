@@ -1,4 +1,5 @@
-import { migrate } from "../scripts/migrate.js";
+import { drizzle } from "drizzle-orm/pglite";
+import { pushDatabase } from "../scripts/db-push.js";
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -11,7 +12,7 @@ const sql = async (parts, ...args) => (await db.sql(parts, ...args)).rows;
 const call = (payload, when = "2027-01-15") => boards(sql, payload, Date.parse(when));
 const create = { action: "create", name: "Player", year: 2027, email: "owner@example.org", password: "a private phrase" };
 
-before(async () => migrate(db));
+before(async () => pushDatabase(drizzle(db)));
 after(() => db.close());
 
 test("creation and edits respect the UTC submission window", async () => {
@@ -84,7 +85,7 @@ test("source retirement removes public access to tables, the view and legacy RPC
     CREATE FUNCTION public.verify_board_password(uuid, text) RETURNS boolean LANGUAGE SQL AS 'SELECT true';
     GRANT EXECUTE ON FUNCTION public.verify_board_password(uuid, text) TO authenticated;
   `);
-  await db.exec(await readFile("db/retire-supabase.sql", "utf8"));
+  await db.exec(await readFile("scripts/legacy/retire-supabase.sql", "utf8"));
   for (const role of ["anon", "authenticated"]) {
     const [access] = await sql`SELECT
       has_table_privilege(${role}, 'public.bingo_boards', 'SELECT') AS read,

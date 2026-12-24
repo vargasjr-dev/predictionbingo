@@ -1,25 +1,26 @@
-name: DB Migrate
+name: DB Push
 
 on:
   push:
     branches: [main]
     paths:
-      - "db/migrations/**"
-      - "scripts/migrate.js"
+      - "data/schema.ts"
+      - "drizzle.config.ts"
+      - "scripts/db-push.js"
       - "server/database-url.js"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/db-migrate.yml"
+      - ".github/workflows/db-push.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  migrate:
+  push-schema:
     if: github.ref == 'refs/heads/main'
     environment: Production
-    concurrency: production-db-migration
+    concurrency: production-db-push
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,9 +31,9 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify migrations in disposable Postgres
+      - name: Verify schema in disposable Postgres
         run: npm test
-      - name: Apply pending migrations to Neon
+      - name: Push Drizzle schema to Neon
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npm run db:migrate
+        run: npm run db:push

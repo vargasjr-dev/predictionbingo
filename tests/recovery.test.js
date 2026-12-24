@@ -1,4 +1,4 @@
-import { migrate } from "../scripts/migrate.js";
+import { pushDatabase } from "../scripts/db-push.js";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -21,7 +21,7 @@ function grid(id, email = "", first = randomUUID()) {
 
 let auth;
 before(async () => {
-  await migrate(db);
+  await pushDatabase(drizzle(db));
   await db.exec(`
     CREATE ROLE bingo_app;
     GRANT USAGE ON SCHEMA bingo TO bingo_app;
