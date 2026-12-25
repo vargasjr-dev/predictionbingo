@@ -1,16 +1,17 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { databaseUrl } from "./database-url.js";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { toNodeHandler } from "better-auth/node";
 import { drizzle } from "drizzle-orm/neon-http";
-import { account, bingo, loginFields, session, verification } from "../data/schema.ts";
+import { account, bingo, loginFields, session, verification } from "../data/schema.js";
 
 // Keep admin and recovery columns outside Better Auth's writable model.
 const user = bingo.table("users", loginFields());
 
 const productionHosts = ["bingo.vargasjr.dev", "predictionbingo.vercel.app"];
 
-export function createAuth(db, baseURL, secret) {
+export function createAuth(db: Parameters<typeof drizzleAdapter>[0], baseURL: string | undefined, secret: string) {
   // Resolve the origin per request, even when a warm function serves both domains.
   const production = !baseURL || productionHosts.includes(new URL(baseURL).hostname);
   return betterAuth({
@@ -23,7 +24,7 @@ export function createAuth(db, baseURL, secret) {
   });
 }
 
-let instance;
+let instance: ReturnType<typeof createAuth> | undefined;
 export function getAuth() {
   if (!instance) {
     const { BETTER_AUTH_SECRET, BETTER_AUTH_URL } = process.env;
@@ -34,7 +35,7 @@ export function getAuth() {
   return instance;
 }
 
-export default async function authHandler(req, res) {
+export default async function authHandler(req: IncomingMessage, res: ServerResponse) {
   res.setHeader("Cache-Control", "private, no-store");
   return toNodeHandler(getAuth())(req, res);
 }

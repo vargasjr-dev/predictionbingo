@@ -9,7 +9,7 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test --test-isolation=none",
+    "test": "tsc -p tsconfig.test.json && node --test --test-isolation=none \".test-build/tests/*.test.js\"",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "db:push": "node scripts/db-push.js"
   },

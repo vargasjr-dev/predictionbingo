@@ -8,6 +8,7 @@
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
+    "allowJs": true,
     "isolatedModules": true,
     "moduleDetection": "force",
     "noEmit": true,
@@ -18,5 +19,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "data/schema.ts", "drizzle.config.ts"]
+  "include": ["vite.config.ts", "data/schema.ts", "server/auth.ts", "api/**/*.ts", "drizzle.config.ts"]
 }
