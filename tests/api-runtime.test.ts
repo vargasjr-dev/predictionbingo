@@ -5,9 +5,10 @@ import signUp from "../api/auth/sign-up/email.js";
 import signOut from "../api/auth/sign-out.js";
 import admin from "../api/admin.js";
 import boards from "../api/boards.js";
+import services from "../api/service-accounts.js";
 
 test("compiled API routes export callable handlers", () => {
-  for (const handler of [signIn, signUp, signOut, admin, boards]) {
+  for (const handler of [signIn, signUp, signOut, admin, boards, services]) {
     assert.equal(typeof handler, "function");
   }
 });

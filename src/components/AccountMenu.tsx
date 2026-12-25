@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { LogIn, LogOut, UserRound, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { LoginForm } from "@/components/LoginForm";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -36,6 +36,9 @@ export function AccountMenu() {
               <p className="truncate text-xs font-normal text-muted-foreground">{account.email}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/profile"><UserRound className="mr-2 h-4 w-4" />Profile</Link>
+            </DropdownMenuItem>
             {account.isAdmin && (
               <DropdownMenuItem asChild>
                 <Link to="/admin"><ShieldCheck className="mr-2 h-4 w-4" />Admin</Link>
