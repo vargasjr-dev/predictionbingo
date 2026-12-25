@@ -1,7 +1,7 @@
+import { pushDatabase } from "../scripts/db-push.js";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { createAuth } from "../server/auth.js";
@@ -21,7 +21,7 @@ function grid(id, email = "", first = randomUUID()) {
 
 let auth;
 before(async () => {
-  for (const file of ["schema", "admin"]) await db.exec(await readFile(`db/${file}.sql`, "utf8"));
+  await pushDatabase(drizzle(db));
   await db.exec(`
     CREATE ROLE bingo_app;
     GRANT USAGE ON SCHEMA bingo TO bingo_app;

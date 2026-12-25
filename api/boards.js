@@ -1,3 +1,4 @@
+import { databaseUrl } from "../server/database-url.js";
 import { neon } from "@neondatabase/serverless";
 import { boards } from "../server/boards.js";
 
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const sql = neon(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+    const sql = neon(databaseUrl());
     const { status, body } = await boards(sql, req.body);
     res.statusCode = status;
     res.end(JSON.stringify(body));

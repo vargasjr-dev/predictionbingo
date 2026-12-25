@@ -1,0 +1,39 @@
+name: DB Push
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/schema.ts"
+      - "drizzle.config.ts"
+      - "scripts/db-push.js"
+      - "server/database-url.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/db-push.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push-schema:
+    if: github.ref == 'refs/heads/main'
+    environment: Production
+    concurrency: production-db-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify schema in disposable Postgres
+        run: npm test
+      - name: Push Drizzle schema to Neon
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:push

@@ -1,3 +1,4 @@
+import { databaseUrl } from "../server/database-url.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { getAuth } from "../server/auth.js";
 import { neon } from "@neondatabase/serverless";
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
 
   try {
     const session = await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) });
-    const sql = neon(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+    const sql = neon(databaseUrl());
     const { status, body } = await recover(sql, session?.user.id, req.body);
     if (status === 200 && req.body.action === "status") {
       const { name, email, image } = session.user;
