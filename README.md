@@ -18,7 +18,7 @@ For full-stack development, initialize a disposable Neon branch as described bel
 
 ## Database schema
 
-Edit [data/schema.ts](data/schema.ts) for database changes. [DB Push](.github/workflows/db-push.yml) runs on merges to `main` that change the schema, Drizzle config, push script, database URL helper, workflow or npm dependencies. After testing against embedded Postgres, it runs `npm run db:push` using Drizzle Kit’s `pushSchema` in a transaction scoped to the `bingo` schema. Vercel deploys independently. Check the Actions result and use **Run workflow** on `main` to retry.
+Edit [data/schema.js](data/schema.js) for database changes. [DB Push](.github/workflows/db-push.yml) runs on merges to `main` that change the schema, Drizzle config, push script, database URL helper, workflow or npm dependencies. After testing against embedded Postgres, it runs `npm run db:push` using Drizzle Kit’s `pushSchema` in a transaction scoped to the `bingo` schema. Vercel deploys independently. Check the Actions result and use **Run workflow** on `main` to retry.
 
 Both Vercel and the GitHub Actions `Production` job require `DATABASE_URL`. Configure the Actions secret with a direct Neon connection for the schema owner targeting the same branch and database as Vercel production. GitHub cannot automatically read Vercel environment variables.
 

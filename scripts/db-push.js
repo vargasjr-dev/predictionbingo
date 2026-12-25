@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { Client } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { sql } from "drizzle-orm";
-import * as schema from "../data/schema.ts";
+import * as schema from "../data/schema.js";
 import config from "../drizzle.config.ts";
 import { databaseUrl } from "../server/database-url.js";
 

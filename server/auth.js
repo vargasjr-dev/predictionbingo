@@ -3,7 +3,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { toNodeHandler } from "better-auth/node";
 import { drizzle } from "drizzle-orm/neon-http";
-import { account, bingo, loginFields, session, verification } from "../data/schema.ts";
+import { account, bingo, loginFields, session, verification } from "../data/schema.js";
 
 // Keep admin and recovery columns outside Better Auth's writable model.
 const user = bingo.table("users", loginFields());

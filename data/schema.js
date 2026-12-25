@@ -1,10 +1,12 @@
+// @ts-check
 import { sql } from "drizzle-orm";
 import {
   boolean, check, foreignKey, index, integer, json, pgSchema, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 export const bingo = pgSchema("bingo");
-const time = (name: string) => timestamp(name, { withTimezone: true });
+/** @param {string} name */
+const time = (name) => timestamp(name, { withTimezone: true });
 const common = () => ({
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: time("created_at").notNull().defaultNow(),
