@@ -19,5 +19,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "data/schema.js", "drizzle.config.ts"]
+  "include": ["vite.config.ts", "data/schema.ts", "server/auth.ts", "api/**/*.ts", "drizzle.config.ts"]
 }

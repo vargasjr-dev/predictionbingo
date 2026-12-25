@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "data/schema.js"
+      - "data/schema.ts"
       - "drizzle.config.ts"
       - "scripts/db-push.js"
       - "server/database-url.js"
