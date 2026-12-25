@@ -1,4 +1,4 @@
-export function isOpen(year, now = Date.now()) {
+export function isOpen(year: number, now = Date.now()) {
   return now >= Date.UTC(year - 1, 11, 26) && now < Date.UTC(year, 0, 21);
 }
 

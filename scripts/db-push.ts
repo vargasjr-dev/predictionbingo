@@ -1,20 +1,22 @@
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { Client } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { sql } from "drizzle-orm";
 import * as schema from "../data/schema.ts";
 import config from "../drizzle.config.ts";
-import { databaseUrl } from "../server/database-url.js";
+import { databaseUrl } from "../server/database-url.ts";
 
-const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
+const { pushSchema }: typeof import("drizzle-kit/api") = createRequire(import.meta.url)("drizzle-kit/api");
 
-export async function pushDatabase(db) {
+export async function pushDatabase(db: Parameters<typeof pushSchema>[1]) {
   return db.transaction(async tx => {
     const legacy = await tx.execute(sql`
       SELECT 1 FROM information_schema.columns
       WHERE table_schema = 'bingo' AND table_name = 'users' AND column_name = 'admin_key_hash'
     `);
     if (legacy.rows.length) throw new Error("Retire legacy admin keys before enabling Better Auth.");
+    if (!Array.isArray(config.schemaFilter) || !config.schemaFilter.length) throw new Error("Missing schema filter.");
     const plan = await pushSchema(schema, tx, config.schemaFilter);
     if (plan.hasDataLoss || plan.statementsToExecute.some(s => /\b(DROP\s+(TABLE|COLUMN|SCHEMA)|TRUNCATE)\b/i.test(s))) {
       throw new Error("Refusing destructive schema push. Review the schema diff.");
@@ -24,7 +26,7 @@ export async function pushDatabase(db) {
   });
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const client = new Client({ connectionString: databaseUrl() });
   await client.connect();
   try {

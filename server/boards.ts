@@ -1,16 +1,20 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import type { Sql } from "./sql.js";
+import type { BingoBoard } from "../src/types/bingo.js";
 import { z } from "zod";
 import { isOpen } from "../src/lib/season.js";
 
-const derive = promisify(scrypt);
-const digest = token => createHash("sha256").update(token).digest("hex");
 
-async function passwordKey(password, salt) {
-  return derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
+const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+
+async function passwordKey(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 },
+      (error, key) => error ? reject(error) : resolve(key));
+  });
 }
 
-async function hashPassword(password) {
+async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   const key = await passwordKey(password, salt);
   return `scrypt:${salt}:${key.toString("hex")}`;
@@ -32,17 +36,17 @@ const request = z.discriminatedUnion("action", [
 ]);
 
 const denied = { status: 403, body: { error: "Board locked or credentials invalid" } };
-const ok = body => ({ status: 200, body });
+const ok = <T>(body: T) => ({ status: 200, body });
 
-export async function boards(sql, input, now = Date.now()) {
+export async function boards(sql: Sql, input: unknown, now = Date.now()) {
   const parsed = request.safeParse(input);
   if (!parsed.success) return { status: 400, body: { error: "Invalid request" } };
   const data = parsed.data;
   if (data.action === "list") {
-    return ok(await sql`SELECT * FROM bingo.public_boards WHERE year = ${data.year} ORDER BY created_at DESC`);
+    return ok(await sql<BingoBoard>`SELECT * FROM bingo.public_boards WHERE year = ${data.year} ORDER BY created_at DESC`);
   }
   if (data.action === "get") {
-    const [board] = await sql`SELECT * FROM bingo.public_boards WHERE id = ${data.id}`;
+    const [board] = await sql<BingoBoard | undefined>`SELECT * FROM bingo.public_boards WHERE id = ${data.id}`;
     return ok(board ?? null);
   }
 
@@ -50,7 +54,7 @@ export async function boards(sql, input, now = Date.now()) {
     if (!isOpen(data.year, now)) return denied;
     const token = randomBytes(32).toString("hex");
     const hash = await hashPassword(data.password);
-    const [board] = await sql`
+    const [board] = await sql<{ id: string }>`
       WITH created AS (
         INSERT INTO bingo.boards (name, email, year, password_hash, session_hash, session_expires)
         VALUES (${data.name}, ${data.email || null}, ${data.year}, ${hash}, ${digest(token)}, now() + interval '2 hours')
@@ -65,7 +69,7 @@ export async function boards(sql, input, now = Date.now()) {
 
   if (data.action === "unlock") {
     // Reserve an attempt atomically before doing expensive password work.
-    const [board] = await sql`
+    const [board] = await sql<{ year: number; password_hash: string }>`
       UPDATE bingo.boards SET
         attempts = CASE WHEN attempts_until > now() THEN attempts + 1 ELSE 1 END,
         attempts_until = CASE WHEN attempts_until > now() THEN attempts_until ELSE now() + interval '5 minutes' END
@@ -77,7 +81,7 @@ export async function boards(sql, input, now = Date.now()) {
     const key = await passwordKey(data.password, salt);
     if (!timingSafeEqual(key, Buffer.from(expected, "hex"))) return denied;
     const token = randomBytes(32).toString("hex");
-    const [owner] = await sql`
+    const [owner] = await sql<{ email: string | null }>`
       UPDATE bingo.boards SET session_hash = ${digest(token)}, session_expires = now() + interval '2 hours',
         attempts = 0, attempts_until = NULL
       WHERE id = ${data.id} AND password_hash = ${board.password_hash}
@@ -86,13 +90,13 @@ export async function boards(sql, input, now = Date.now()) {
   }
 
   const sessionHash = digest(data.token);
-  const [board] = await sql`
+  const [board] = await sql<{ year: number }>`
     SELECT year FROM bingo.boards WHERE id = ${data.id}
     AND session_hash = ${sessionHash} AND session_expires > now()`;
   if (!board || !isOpen(board.year, now)) return denied;
 
   if (data.action === "prediction") {
-    const [saved] = await sql`
+    const [saved] = await sql<{ id: string }>`
       UPDATE bingo.predictions p SET text = ${data.text}, updated_at = now()
       FROM bingo.boards b WHERE p.id = ${data.predictionId} AND p.board_id = b.id
       AND b.id = ${data.id} AND b.session_hash = ${sessionHash} AND b.session_expires > now()
@@ -102,7 +106,7 @@ export async function boards(sql, input, now = Date.now()) {
 
   const hash = data.newPassword ? await hashPassword(data.newPassword) : null;
   const token = hash ? randomBytes(32).toString("hex") : data.token;
-  const [saved] = await sql`
+  const [saved] = await sql<{ email: string | null }>`
     UPDATE bingo.boards SET name = coalesce(${data.name ?? null}, name),
       email = CASE WHEN ${data.email !== undefined} THEN ${data.email || null} ELSE email END,
       password_hash = coalesce(${hash}, password_hash), session_hash = ${digest(token)}, updated_at = now()

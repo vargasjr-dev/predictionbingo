@@ -1,8 +1,8 @@
-import { databaseUrl } from "../server/database-url.js";
-import { neon } from "@neondatabase/serverless";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { connectSql } from "../server/sql.js";
 import { boards } from "../server/boards.js";
 
-export default async function handler(req, res) {
+export default async function handler(req: IncomingMessage & { body: unknown }, res: ServerResponse) {
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "private, no-store");
   if (req.method !== "POST") {
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const sql = neon(databaseUrl());
+    const sql = connectSql();
     const { status, body } = await boards(sql, req.body);
     res.statusCode = status;
     res.end(JSON.stringify(body));
