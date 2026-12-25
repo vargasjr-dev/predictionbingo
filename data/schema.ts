@@ -109,3 +109,17 @@ export const publicBoards = bingo.view("public_boards", {
     ) ORDER BY p.position) FROM bingo.predictions p WHERE p.board_id = b.id) AS predictions
   FROM bingo.boards b
 `);
+
+export const serviceAccounts = bingo.table("service_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerId: uuid("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  slot: integer("slot").notNull(),
+  name: text("name").notNull(),
+  avatar: integer("avatar").notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  suffix: text("suffix").notNull(),
+  createdAt: time("created_at").notNull().defaultNow(),
+}, t => [
+  check("service_account_slot", sql`${t.slot} BETWEEN 1 AND 3`),
+  uniqueIndex("service_account_owner_slot").on(t.ownerId, t.slot),
+]);

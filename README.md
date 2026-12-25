@@ -28,6 +28,7 @@ If Vercel uses a separate runtime role, grant it these privileges after initiali
 
 ```sql
 GRANT USAGE ON SCHEMA bingo TO bingo_app;
+GRANT SELECT, INSERT, DELETE ON bingo.service_accounts TO bingo_app;
 GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions TO bingo_app;
 GRANT SELECT ON bingo.public_boards TO bingo_app;
 GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_verified, image, created_at, updated_at),
@@ -36,6 +37,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.ve
 ```
 
 Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits run from December 26 of the prior year through January 20 inclusive, in UTC.
+
+## Service accounts
+
+Sign in and choose **Profile** from the avatar menu to manage up to three service accounts. Each account has a generated avatar and an editable name suggestion. Save its API key when it appears. The database stores a SHA-256 digest and a six-character suffix. To replace a lost key, revoke its service account and create another.
+
+Use `GET /api/service-accounts` with an `Authorization: Bearer <key>` header over HTTPS to verify the service identity. A valid key returns its ID, name and avatar seed. Invalid or revoked keys return HTTP 401. Keys confer no grading, user session or admin permissions. Management requires the owner's Better Auth session.
 
 ## Restore boards at /admin
 

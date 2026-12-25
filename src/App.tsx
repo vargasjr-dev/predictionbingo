@@ -9,6 +9,7 @@ import BoardView from "./pages/BoardView";
 import BoardEdit from "./pages/BoardEdit";
 import Rules from "./pages/Rules";
 import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -23,6 +24,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/rules" element={<Rules />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/board/:id" element={<BoardView />} />
           <Route path="/board/:id/edit" element={<BoardEdit />} />

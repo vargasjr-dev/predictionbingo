@@ -19,7 +19,7 @@ test("push initializes only bingo, upgrades boards and preserves admin grants on
   await pg.exec(`
     INSERT INTO bingo.boards (name, year) VALUES ('Player', 2027);
     ALTER TABLE bingo.boards DROP COLUMN user_id;
-    DROP TABLE bingo.sessions, bingo.accounts, bingo.verifications, bingo.users;
+    DROP TABLE bingo.service_accounts, bingo.sessions, bingo.accounts, bingo.verifications, bingo.users;
   `);
   assert.ok(await pushDatabase(db));
   await pg.exec(`
