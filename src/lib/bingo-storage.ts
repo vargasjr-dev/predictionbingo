@@ -53,4 +53,4 @@ export async function updateBoardDetails(
 }
 
 export const getCorrectCount = (predictions: BingoPrediction[]) =>
-  predictions.filter(p => p.is_correct).length;
+  predictions.reduce((sum, p) => sum + (p.score ?? Number(p.is_correct)), 0);

@@ -42,7 +42,25 @@ Public reads use a view that omits email, password hashes and session data. New 
 
 Sign in and choose **Profile** from the avatar menu to manage up to three service accounts. Each account has a generated avatar and an editable name suggestion. Save its API key when it appears. The database stores a SHA-256 digest and a six-character suffix. To replace a lost key, revoke its service account and create another.
 
-Use `GET /api/service-accounts` with an `Authorization: Bearer <key>` header over HTTPS to verify the service identity. A valid key returns its ID, name and avatar seed. Invalid or revoked keys return HTTP 401. Keys confer no grading, user session or admin permissions. Management requires the owner's Better Auth session.
+Use `GET /api/service-accounts` with an `Authorization: Bearer <key>` header over HTTPS to verify the service identity. A valid key returns its ID, name and avatar seed. Invalid or revoked keys return HTTP 401. Managing keys requires the owner's Better Auth session.
+
+### Board API
+
+Send the same bearer header on every request. A browser session alone cannot authorize these routes. All keys, including existing keys, inherit the owner's current board access. Review outstanding keys before promoting a user.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/service/boards` | Array of the owner's linked boards across all years |
+| GET | `/api/service/boards/{id}` | One linked board by UUID |
+| GET | `/api/service/admin/boards?year=2027` | All boards for the required four-digit year (2026 or later), including unlinked boards |
+| GET | `/api/service/admin/boards/{id}` | Any board by UUID |
+| PATCH | `/api/service/admin/predictions/{id}` | Set one prediction's score by prediction UUID |
+
+The three admin routes require a service account whose owner currently has `is_admin`. The first two always use `boards.user_id`, even for admins. Password-only boards without a user link are excluded. Names and contact emails never establish ownership.
+
+Reads return the public board fields with ordered predictions including `id`, `position`, `text`, `board_id`, `score` and `is_correct`. Only full credit sets `is_correct`. To set a score, send `Content-Type: application/json` and a body such as `{"score":0.5}`. The only accepted numeric values are 0, 0.5 and 1. The response contains `id`, `board_id` and the new `score`. Repeating a grade replaces the previous value.
+
+Invalid input returns 400, missing or invalid credentials 401, insufficient admin privileges 403 and missing or out-of-scope records 404. Run DB Push before enabling scoring to add half credit and refresh the public board view.
 
 ## Restore boards at /admin
 

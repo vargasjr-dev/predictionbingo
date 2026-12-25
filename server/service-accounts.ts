@@ -11,12 +11,21 @@ const request = z.discriminatedUnion("action", [
 
 const digest = (key: string) => createHash("sha256").update(key).digest("hex");
 
-export async function identifyService(sql: Sql, authorization?: string) {
+export async function authenticateService(sql: Sql, authorization?: string) {
   const key = /^Bearer (bingo_sk_[A-Za-z0-9_-]{43})$/i.exec(authorization ?? "")?.[1];
   if (!key) return null;
-  const [account] = await sql<Pick<ServiceAccount, "id" | "name" | "avatar">>`
-    SELECT id, name, avatar FROM bingo.service_accounts WHERE key_hash = ${digest(key)}`;
+  const [account] = await sql<Pick<ServiceAccount, "id" | "name" | "avatar"> & { ownerId: string; isAdmin: boolean }>`
+    SELECT s.id, s.name, s.avatar, s.owner_id AS "ownerId", u.is_admin AS "isAdmin"
+    FROM bingo.service_accounts s JOIN bingo.users u ON u.id = s.owner_id
+    WHERE s.key_hash = ${digest(key)}`;
   return account ?? null;
+}
+
+export async function identifyService(sql: Sql, authorization?: string) {
+  const service = await authenticateService(sql, authorization);
+  if (!service) return null;
+  const { id, name, avatar } = service;
+  return { id, name, avatar };
 }
 
 export async function manageServices(sql: Sql, owner: string | undefined, input: unknown) {
