@@ -8,11 +8,23 @@ import { boards } from "../server/boards.js";
 import { currentSeason, isOpen } from "../src/lib/season.js";
 
 const db = new PGlite();
-const sql = async (parts, ...args) => (await db.sql(parts, ...args)).rows;
-const call = (payload, when = "2027-01-15") => boards(sql, payload, Date.parse(when));
+const sql = async <Row>(parts: TemplateStringsArray, ...args: unknown[]) => (await db.sql<Row>(parts, ...args)).rows;
+const call = (payload: unknown, when = "2027-01-15") => boards(sql, payload, Date.parse(when));
 const create = { action: "create", name: "Player", year: 2027, email: "owner@example.org", password: "a private phrase" };
 
-before(async () => pushDatabase(drizzle(db)));
+async function createSession() {
+  const { body } = await call(create);
+  assert.ok(body && typeof body === "object" && "id" in body && "token" in body);
+  return body;
+}
+
+async function getBoard(id: string) {
+  const { body } = await call({ action: "get", id });
+  assert.ok(body && typeof body === "object" && "predictions" in body && body.predictions);
+  return { ...body, predictions: body.predictions };
+}
+
+before(async () => { await pushDatabase(drizzle(db)); });
 after(() => db.close());
 
 test("creation and edits respect the UTC submission window", async () => {
@@ -25,11 +37,11 @@ test("creation and edits respect the UTC submission window", async () => {
 });
 
 test("public reads return ordered cells without email, password or session data", async () => {
-  const { id, token } = (await call(create)).body;
-  const [stored] = await sql`SELECT * FROM bingo.boards WHERE id = ${id}`;
+  const { id, token } = await createSession();
+  const [stored] = await sql<{ password_hash: string; session_hash: string }>`SELECT * FROM bingo.boards WHERE id = ${id}`;
   assert.match(stored.password_hash, /^scrypt:/);
   assert.notEqual(stored.session_hash, token);
-  const board = (await call({ action: "get", id })).body;
+  const board = await getBoard(id);
   assert.deepEqual(board.predictions.map(p => p.position), Array.from({ length: 25 }, (_, i) => i));
   const list = (await call({ action: "list", year: 2027 })).body;
   assert.deepEqual(list, [board]);
@@ -38,38 +50,42 @@ test("public reads return ordered cells without email, password or session data"
 });
 
 test("writes require the correct board session and reject expired or superseded tokens", async () => {
-  const { id, token } = (await call(create)).body;
-  const other = (await call(create)).body;
-  const firstCell = async id => (await call({ action: "get", id })).body.predictions[0].id;
+  const { id, token } = await createSession();
+  const other = await createSession();
+  const firstCell = async (id: string) => (await getBoard(id)).predictions[0].id;
   const change = { action: "prediction", id, token, predictionId: await firstCell(id), text: "New prediction" };
   assert.equal((await call({ ...change, token: other.token })).status, 403);
   assert.equal((await call({ ...change, predictionId: await firstCell(other.id) })).status, 403);
   assert.equal((await call(change, "2027-01-21")).status, 403);
   assert.equal((await call(change)).status, 200);
-  assert.equal((await call({ action: "get", id })).body.predictions[0].text, change.text);
+  assert.equal((await getBoard(id)).predictions[0].text, change.text);
   const unlock = { action: "unlock", id, password: create.password };
   assert.equal((await call({ ...unlock, password: "wrong password" })).status, 403);
   const owner = (await call(unlock)).body;
+  assert.ok(owner && typeof owner === "object" && "email" in owner);
   assert.equal(owner.email, create.email);
   assert.equal((await call(change)).status, 403);
   const settings = { action: "settings", id, token: owner.token, email: "", newPassword: "a new phrase" };
   assert.equal((await call({ ...settings, token: other.token })).status, 403);
   const rotated = (await call(settings)).body;
+  assert.ok(rotated && typeof rotated === "object" && "email" in rotated);
   assert.equal(rotated.email, null);
   assert.notEqual(rotated.token, owner.token);
   assert.equal((await call(settings)).status, 403);
   assert.equal((await call(unlock)).status, 403);
   const fresh = (await call({ ...unlock, password: settings.newPassword })).body;
+  assert.ok(fresh && typeof fresh === "object" && "email" in fresh);
   assert.ok(fresh.token);
   await sql`UPDATE bingo.boards SET session_expires = now() WHERE id = ${id}`;
   assert.equal((await call({ ...change, token: fresh.token })).status, 403);
 });
 
 test("imported boards are public but cannot be unlocked with legacy credentials", async () => {
-  const [{ id }] = await sql`INSERT INTO bingo.boards(name, year, email) VALUES ('Archive', 2027, 'private@example.org') RETURNING id`;
-  const board = (await call({ action: "get", id })).body;
+  const [{ id }] = await sql<{ id: string }>`INSERT INTO bingo.boards(name, year, email) VALUES ('Archive', 2027, 'private@example.org') RETURNING id`;
+  const { body: board } = await call({ action: "get", id });
+  assert.ok(board && typeof board === "object" && "editable" in board);
   assert.equal(board.editable, false);
-  assert.equal(board.email, undefined);
+  assert.ok(!("email" in board));
   assert.equal((await call({ action: "unlock", id, password: "old password" })).status, 403);
 });
 

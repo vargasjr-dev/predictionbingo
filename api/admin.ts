@@ -1,8 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { databaseUrl } from "../server/database-url.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { getAuth } from "../server/auth.js";
-import { neon } from "@neondatabase/serverless";
+import { connectSql } from "../server/sql.js";
 import { recover } from "../server/recovery.js";
 
 export default async function handler(req: IncomingMessage & { body?: { action?: unknown } | null }, res: ServerResponse) {
@@ -20,7 +19,7 @@ export default async function handler(req: IncomingMessage & { body?: { action?:
 
   try {
     const session = await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) });
-    const sql = neon(databaseUrl());
+    const sql = connectSql();
     const { status, body } = await recover(sql, session?.user.id, req.body);
     if (status === 200 && session && req.body?.action === "status") {
       const { name, email, image } = session.user;

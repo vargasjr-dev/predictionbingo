@@ -1,3 +1,4 @@
+import type { Sql } from "./sql.js";
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
 import { isOpen } from "../src/lib/season.js";
@@ -21,15 +22,21 @@ const rowSchema = z.object({
 
 class InvalidCsv extends Error {}
 
-export function parseRecovery(csv) {
+type Cell = Pick<z.infer<typeof rowSchema>, "position" | "text" | "is_correct" | "created_at" | "updated_at"> & { id: string };
+type RestoredBoard = {
+  id: string; name: string; email: string | null; year: number;
+  created_at: string; updated_at: string; cells: Cell[];
+};
+
+export function parseRecovery(csv: unknown) {
   if (typeof csv !== "string" || Buffer.byteLength(csv) > 1024 * 1024 || csv.includes("\0")) {
     throw new InvalidCsv("Choose a CSV up to 1 MiB.");
   }
-  let records;
+  let records: unknown[];
   try {
     records = parse(csv, {
       bom: true, skip_empty_lines: true, to: 2501,
-      columns(header) {
+      columns(header: string[]) {
         const expected = Object.keys(rowSchema.shape);
         if (header.length !== expected.length || !expected.every(key => header.includes(key))) {
           throw new Error("Unexpected header");
@@ -41,8 +48,8 @@ export function parseRecovery(csv) {
     throw new InvalidCsv("Check the CSV header, quoting and column count.");
   }
   if (!records.length || records.length > 2500) throw new InvalidCsv("Upload 1–100 boards.");
-  const boards = new Map();
-  const predictionIds = new Set();
+  const boards = new Map<string, RestoredBoard>();
+  const predictionIds = new Set<string>();
   for (const [index, record] of records.entries()) {
     const parsed = rowSchema.safeParse(record);
     if (!parsed.success) throw new InvalidCsv(`Invalid ${parsed.error.issues[0].path[0]} in record ${index + 1}.`);
@@ -52,8 +59,8 @@ export function parseRecovery(csv) {
     }
     const details = { id: board_id, name, email: email || null, year, created_at: board_created_at, updated_at: board_updated_at };
     if (!boards.has(board_id)) boards.set(board_id, { ...details, cells: [] });
-    const board = boards.get(board_id);
-    if (Object.keys(details).some(key => board[key] !== details[key])) {
+    const board = boards.get(board_id)!;
+    if ((Object.keys(details) as (keyof typeof details)[]).some(key => board[key] !== details[key])) {
       throw new InvalidCsv(`Inconsistent board details in record ${index + 1}.`);
     }
     if (predictionIds.has(prediction_id) || board.cells.some(c => c.position === cell.position)) {
@@ -69,12 +76,12 @@ export function parseRecovery(csv) {
 
 const denied = { status: 403, body: { error: "Administrator access required." } };
 
-export async function recover(sql, userId, input) {
+export async function recover(sql: Sql, userId: string | null | undefined, input?: { action?: unknown; csv?: unknown } | null) {
   if (!userId) return { status: 401, body: { error: "Please sign in." } };
-  const [admin] = await sql`SELECT id FROM bingo.users WHERE is_admin AND id = ${userId}`;
+  const [admin] = await sql<{ id: string }>`SELECT id FROM bingo.users WHERE is_admin AND id = ${userId}`;
   if (input?.action === "status") return { status: 200, body: { userId, isAdmin: !!admin } };
   if (!admin) return denied;
-  if (!["preview", "import"].includes(input?.action)) return { status: 400, body: { error: "Invalid action." } };
+  if (input?.action !== "preview" && input?.action !== "import") return { status: 400, body: { error: "Invalid action." } };
 
   let boards;
   try {
@@ -85,7 +92,7 @@ export async function recover(sql, userId, input) {
   }
 
   const ids = JSON.stringify(boards.map(b => b.id));
-  const existing = await sql`SELECT id FROM bingo.boards WHERE id IN
+  const existing = await sql<{ id: string }>`SELECT id FROM bingo.boards WHERE id IN
     (SELECT jsonb_array_elements_text(${ids}::jsonb)::uuid)`;
   const summary = boards.map(board => ({
     id: board.id, name: board.name, year: board.year,
@@ -96,7 +103,7 @@ export async function recover(sql, userId, input) {
 
   // One statement keeps user creation, board restoration and all cells atomic.
   // Never infer account ownership from a display name or assign privileges from a CSV.
-  const [result] = await sql`
+  const [result] = await sql<{ imported: number; users: number; cells: number; authorized: boolean }>`
     WITH incoming AS (
       SELECT src.* FROM jsonb_to_recordset(${JSON.stringify(boards)}::jsonb)
         AS src(id uuid, name text, email text, year int, created_at timestamptz, updated_at timestamptz, cells jsonb)

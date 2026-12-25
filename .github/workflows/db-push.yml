@@ -6,8 +6,8 @@ on:
     paths:
       - "data/schema.ts"
       - "drizzle.config.ts"
-      - "scripts/db-push.js"
-      - "server/database-url.js"
+      - "scripts/db-push.ts"
+      - "server/database-url.ts"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/db-push.yml"
