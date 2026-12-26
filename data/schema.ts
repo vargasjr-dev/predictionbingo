@@ -79,6 +79,8 @@ export const boards = bingo.table("boards", {
   attemptsUntil: time("attempts_until"),
 }, t => [
   foreignKey({ name: "boards_user_id_fkey", columns: [t.userId], foreignColumns: [user.id] }),
+  // Older imports may have multiple boards per owner. Anonymous boards remain unrestricted.
+  uniqueIndex("boards_owner_season_key").on(t.userId, t.year).where(sql`${t.year} >= 2027`),
   index("boards_year_created_at_idx").on(t.year, t.createdAt.desc().nullsFirst()),
   check("boards_password_hash_check", sql`${t.passwordHash} ~ '^scrypt:[0-9a-f]{32}:[0-9a-f]{128}$'`),
 ]);
