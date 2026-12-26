@@ -46,21 +46,42 @@ Use `GET /api/service-accounts` with an `Authorization: Bearer <key>` header ove
 
 ### Board API
 
+The [public OpenAPI schema](https://bingo.vargasjr.dev/openapi.json) covers service identity and owner operations. It omits admin routes.
+
 Send the same bearer header on every request. A browser session alone cannot authorize these routes. All keys, including existing keys, inherit the owner's current board access. Review outstanding keys before promoting a user.
 
 | Method | Path | Result |
 | --- | --- | --- |
 | GET | `/api/service/boards` | Array of the owner's linked boards across all years |
 | GET | `/api/service/boards/{id}` | One linked board by UUID |
+| PUT | `/api/service/predictions/{position}` | Add or replace one prediction on the owner's current board |
+| DELETE | `/api/service/predictions/{position}` | Clear that prediction and reset its score |
 | GET | `/api/service/admin/boards?year=2027` | All boards for the required four-digit year (2026 or later), including unlinked boards |
 | GET | `/api/service/admin/boards/{id}` | Any board by UUID |
 | PATCH | `/api/service/admin/predictions/{id}` | Set one prediction's score by prediction UUID |
 
-The three admin routes require a service account whose owner currently has `is_admin`. The first two always use `boards.user_id`, even for admins. Password-only boards without a user link are excluded. Names and contact emails never establish ownership.
+The three admin routes require a service account whose owner currently has `is_admin`. The four owner operations always use `boards.user_id`, even for admins. Password-only boards without a user link are excluded. Names and contact emails never establish ownership.
 
 Reads return the public board fields with ordered predictions including `id`, `position`, `text`, `board_id`, `score` and `is_correct`. Only full credit sets `is_correct`. To set a score, send `Content-Type: application/json` and a body such as `{"score":0.5}`. The only accepted numeric values are 0, 0.5 and 1. The response contains `id`, `board_id` and the new `score`. Repeating a grade replaces the previous value.
 
 Invalid input returns 400, missing or invalid credentials 401, insufficient admin privileges 403 and missing or out-of-scope records 404. Run DB Push before enabling scoring to add half credit and refresh the public board view.
+
+### Write predictions
+
+The server selects the owner from the key and the season from the UTC submission window. The 2027 window opens on December 26, 2026 and closes at the start of January 21, 2027. These dates roll forward each season. Even keys owned by admins cannot choose another user or season.
+
+Positions run from 0 (top left) to 24 (bottom right). PUT takes only `text` (1–5000 characters after trimming). The first PUT creates a public board named after the user with 25 cells. Subsequent writes reuse the board and cell IDs. Changing the text clears the previous grade. DELETE takes no body and returns 404 if no board exists. Both methods return the saved cell.
+
+```sh
+curl -X PUT https://bingo.vargasjr.dev/api/service/predictions/0 \
+  -H "Authorization: Bearer $BINGO_SERVICE_ACCOUNT_KEY" \
+  -H "Content-Type: application/json" -d '{"text":"A rookie wins the championship"}'
+
+curl -X DELETE https://bingo.vargasjr.dev/api/service/predictions/0 \
+  -H "Authorization: Bearer $BINGO_SERVICE_ACCOUNT_KEY"
+```
+
+Run DB Push before enabling writes. A partial unique index allows one linked board per user per season starting in 2027. Earlier imports and unlinked boards are unaffected.
 
 ## Restore boards at /admin
 

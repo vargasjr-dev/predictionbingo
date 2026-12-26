@@ -115,7 +115,7 @@ function Services({ userId }: { userId: string }) {
         }} className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-card">
           {panel.kind === "create" && <>
             <DialogTitle>Create service account</DialogTitle>
-            <DialogDescription>This key can read your linked boards. If you’re an admin, it can also read and score every board.</DialogDescription>
+            <DialogDescription>This key can read your linked boards and change your predictions during the submission window. If you’re an admin, it can also read and score every board.</DialogDescription>
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void save(); }}>
               <Label htmlFor="service-name">Account name</Label>
               <div className="flex gap-2">

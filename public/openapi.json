@@ -1,0 +1,154 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Prediction Bingo Service API",
+    "version": "1.0.0",
+    "description": "Use a service key from Profile. Reads and writes are scoped to the key owner's linked boards. Predictions are publicly visible. The submission window runs from December 26 of the preceding year through January 20 inclusive, in UTC."
+  },
+  "servers": [{ "url": "https://bingo.vargasjr.dev" }],
+  "security": [{ "serviceKey": [] }],
+  "paths": {
+    "/api/service-accounts": {
+      "get": {
+        "operationId": "getServiceAccount",
+        "summary": "Verify the service key and get its identity",
+        "responses": {
+          "200": {
+            "description": "The authenticated service account",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceAccount" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/service/boards": {
+      "get": {
+        "operationId": "listBoards",
+        "summary": "List the owner's boards across all seasons",
+        "responses": {
+          "200": {
+            "description": "Boards ordered by descending season and creation time",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Board" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/service/boards/{id}": {
+      "get": {
+        "operationId": "getBoard",
+        "summary": "Read one board belonging to the owner",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Board with predictions ordered by position",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Board" } } }
+          },
+          "400": { "description": "Invalid board UUID" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "description": "Board missing or outside the owner's scope" }
+        }
+      }
+    },
+    "/api/service/predictions/{position}": {
+      "parameters": [
+        {
+          "name": "position", "in": "path", "required": true,
+          "description": "Zero-based cell number, left to right and top to bottom.",
+          "schema": { "type": "integer", "minimum": 0, "maximum": 24 }
+        }
+      ],
+      "put": {
+        "operationId": "setPrediction",
+        "summary": "Add or replace a prediction for the open season",
+        "description": "Creates the owner's board with 25 cells if needed. Text is trimmed. Changing it resets the score. Submitting the same text preserves the score.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object", "additionalProperties": false, "required": ["text"],
+                "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 5000, "pattern": "\\S" } }
+              },
+              "example": { "text": "A rookie wins the championship" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Prediction" },
+          "400": { "description": "Invalid position or prediction text" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Closed" },
+          "415": { "description": "Expected application/json" }
+        }
+      },
+      "delete": {
+        "operationId": "clearPrediction",
+        "summary": "Clear a prediction for the open season",
+        "description": "Resets the text and score. The board, cell ID and position are preserved. Send no request body.",
+        "responses": {
+          "200": { "$ref": "#/components/responses/Prediction" },
+          "400": { "description": "Invalid position or unexpected input" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Closed" },
+          "404": { "description": "The owner has no board for the open season" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "serviceKey": { "type": "http", "scheme": "bearer" }
+    },
+    "responses": {
+      "Unauthorized": { "description": "Missing, invalid or revoked service key" },
+      "Closed": { "description": "Outside the UTC submission window" },
+      "Prediction": {
+        "description": "Saved cell",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Prediction" } } }
+      }
+    },
+    "schemas": {
+      "ServiceAccount": {
+        "type": "object",
+        "required": ["id", "name", "avatar"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "avatar": { "type": "integer" }
+        }
+      },
+      "Board": {
+        "type": "object",
+        "required": ["id", "name", "year", "editable", "created_at", "updated_at", "predictions"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "year": { "type": "integer" },
+          "editable": { "type": "boolean", "description": "Whether the board supports password editing in the web app." },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "predictions": { "type": ["array", "null"], "items": { "$ref": "#/components/schemas/Prediction" } }
+        }
+      },
+      "Prediction": {
+        "type": "object",
+        "required": ["id", "board_id", "position", "text", "is_correct", "score"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "board_id": { "type": "string", "format": "uuid" },
+          "position": { "type": "integer", "minimum": 0, "maximum": 24 },
+          "text": { "type": "string" },
+          "is_correct": { "type": "boolean" },
+          "score": { "type": "number", "enum": [0, 0.5, 1] }
+        }
+      }
+    }
+  }
+}
