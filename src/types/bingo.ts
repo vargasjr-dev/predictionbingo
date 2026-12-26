@@ -4,6 +4,7 @@ export interface BingoPrediction {
   position: number;
   text: string;
   is_correct: boolean;
+  score: 0 | 0.5 | 1;
 }
 
 export interface BingoBoard {

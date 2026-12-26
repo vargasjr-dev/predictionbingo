@@ -1,3 +1,4 @@
+import { getViewConfig } from "drizzle-orm/pg-core";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { Client } from "@neondatabase/serverless";
@@ -22,6 +23,10 @@ export async function pushDatabase(db: Parameters<typeof pushSchema>[1]) {
       throw new Error("Refusing destructive schema push. Review the schema diff.");
     }
     await plan.apply();
+    // Drizzle push skips changed view definitions. Replace in place to retain grants.
+    const { query } = getViewConfig(schema.publicBoards);
+    if (!query) throw new Error("Missing public board view definition.");
+    await tx.execute(sql`CREATE OR REPLACE VIEW bingo.public_boards AS ${query}`);
     return plan.statementsToExecute.length;
   });
 }

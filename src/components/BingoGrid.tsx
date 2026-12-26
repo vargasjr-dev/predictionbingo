@@ -52,6 +52,9 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
               )}
               title={prediction.text}
             >
+              {prediction.score === 0.5 && (
+                <span className="absolute right-0 top-0 bg-primary px-1 text-primary-foreground" aria-label="Half credit">½</span>
+              )}
               {prediction.is_correct && (
                 <div className="absolute inset-0 flex items-center justify-center bg-success/30">
                   <Check className={cn(compact ? "w-4 h-4" : "w-4 h-4 sm:w-6 sm:h-6", "text-success")} />
@@ -75,6 +78,7 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
           </DialogHeader>
           <div className="py-4">
             <p className="text-foreground leading-relaxed">{selectedPrediction?.text || "Empty prediction"}</p>
+            {selectedPrediction?.score === 0.5 && <p className="mt-4 font-medium">Half credit (0.5 points)</p>}
             {selectedPrediction?.is_correct && (
               <div className="mt-4 flex items-center gap-2 text-success">
                 <Check className="w-5 h-5" />
