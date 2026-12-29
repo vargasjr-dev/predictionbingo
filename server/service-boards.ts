@@ -11,7 +11,14 @@ export type ServiceRequest = Pick<IncomingMessage, "headers" | "method"> & {
   body?: unknown;
 };
 
-const grade = z.object({ score: z.union([z.literal(0), z.literal(0.5), z.literal(1)]) }).strict();
+const grade = z.object({
+  score: z.union([z.literal(0), z.literal(0.5), z.literal(1)]),
+  rationale: z.string().trim().min(1).max(5000).refine(value => !value.includes("\0")),
+  sourceUrl: z.string().trim().max(2048).url().refine(value => {
+    const url = URL.parse(value);
+    return url && /^https?:\/\//i.test(value) && !url.username && !url.password && !value.includes("\0");
+  }).optional(),
+}).strict();
 const year = z.string().regex(/^\d{4}$/).transform(Number).pipe(z.number().min(2026));
 const invalid = { status: 400, body: { error: "Invalid request." } };
 const missing = { status: 404, body: { error: "Not found." } };
@@ -42,15 +49,18 @@ export async function serviceBoards(sql: Sql, route: Route, req: ServiceRequest,
   if (route === "score") {
     if (req.headers["content-type"]?.split(";")[0] !== "application/json") return { status: 415, body: {} };
     const input = grade.safeParse(req.body);
-    if (!input.success) return invalid;
-    const { score } = input.data;
+    if (!input.success) return { status: 400, body: {
+      error: "Provide a score of 0, 0.5 or 1 and a nonempty rationale. Optional sourceUrl must be an HTTP(S) URL.",
+    } };
+    const { score, rationale, sourceUrl = null } = input.data;
     // Recheck the service grant in the write itself, including revocation and demotion.
     const [saved] = await sql<{ id: string; board_id: string }>`
-      UPDATE bingo.predictions p SET is_correct = ${score === 1}, half_credit = ${score === 0.5}, updated_at = now()
+      UPDATE bingo.predictions p SET is_correct = ${score === 1}, half_credit = ${score === 0.5},
+        rationale = ${rationale}, source_url = ${sourceUrl}, updated_at = now()
       FROM bingo.service_accounts s JOIN bingo.users u ON u.id = s.owner_id
       WHERE p.id = ${id} AND s.id = ${account.id} AND u.is_admin
       RETURNING p.id, p.board_id`;
-    return saved ? ok({ ...saved, score }) : missing;
+    return saved ? ok({ ...saved, score, rationale, sourceUrl }) : missing;
   }
 
   const [board] = await sql<BingoBoard>`

@@ -57,10 +57,13 @@ test("prediction writes use the linked owner, open season and a stable 25-cell g
     [{ name: "Alice", year: 2027, user_id: alice.id }]);
   assert.equal((await call({ headers: admin, body: { text: "Bob's prediction" } })).status, 200);
   assert.deepEqual(await cells(), before);
-  await sql`UPDATE bingo.predictions SET half_credit = true WHERE id = ${before[0].id}`;
-  assert.deepEqual((await call()).body, { ...first.body, score: 0.5 });
+  const evidence = { rationale: "Partly true.", sourceUrl: "https://example.org" };
+  await sql`UPDATE bingo.predictions SET half_credit = true, rationale = ${evidence.rationale},
+    source_url = ${evidence.sourceUrl} WHERE id = ${before[0].id}`;
+  assert.deepEqual((await call()).body, { ...first.body, ...evidence, score: 0.5 });
   assert.deepEqual((await call({ body: { text: "Changed" } }, end - 1)).body, { ...first.body, text: "Changed" });
   assert.equal((await call(clear, end)).status, 403);
+  await sql`UPDATE bingo.predictions SET rationale = 'Incorrect' WHERE id = ${before[0].id}`;
   assert.deepEqual((await call(clear)).body, { ...first.body, text: "" });
   assert.deepEqual(await cells(), [{ id: before[0].id, text: "" }, ...before.slice(1)]);
   assert.equal((await call({}, Date.UTC(2027, 11, 26))).status, 200);

@@ -91,9 +91,13 @@ export const predictions = bingo.table("predictions", {
   position: integer("position").notNull(),
   text: text("text").notNull().default(""),
   isCorrect: boolean("is_correct").notNull().default(false),
+  rationale: text("rationale"),
+  sourceUrl: text("source_url"),
   halfCredit: boolean("half_credit").notNull().default(false),
 }, t => [
   foreignKey({ name: "predictions_board_id_fkey", columns: [t.boardId], foreignColumns: [boards.id] }).onDelete("cascade"),
+  check("predictions_rationale_check", sql`${t.rationale} IS NULL OR length(btrim(${t.rationale})) > 0`),
+  check("predictions_source_check", sql`${t.sourceUrl} IS NULL OR (${t.rationale} IS NOT NULL AND ${t.sourceUrl} ~* '^https?://')`),
   check("predictions_credit_check", sql`NOT (${t.isCorrect} AND ${t.halfCredit})`),
   check("predictions_position_check", sql`${t.position} BETWEEN 0 AND 24`),
   uniqueIndex("predictions_board_id_position_key").on(t.boardId, t.position),
@@ -110,6 +114,7 @@ export const publicBoards = bingo.view("public_boards", {
     (SELECT json_agg(json_build_object(
       'id', p.id, 'board_id', p.board_id, 'position', p.position,
       'text', p.text, 'is_correct', p.is_correct,
+      'rationale', p.rationale, 'sourceUrl', p.source_url,
       'score', CASE WHEN p.is_correct THEN 1 WHEN p.half_credit THEN 0.5 ELSE 0 END
     ) ORDER BY p.position) FROM bingo.predictions p WHERE p.board_id = b.id) AS predictions
   FROM bingo.boards b

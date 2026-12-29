@@ -62,7 +62,21 @@ Send the same bearer header on every request. A browser session alone cannot aut
 
 The three admin routes require a service account whose owner currently has `is_admin`. The four owner operations always use `boards.user_id`, even for admins. Password-only boards without a user link are excluded. Names and contact emails never establish ownership.
 
-Reads return the public board fields with ordered predictions including `id`, `position`, `text`, `board_id`, `score` and `is_correct`. Only full credit sets `is_correct`. To set a score, send `Content-Type: application/json` and a body such as `{"score":0.5}`. The only accepted numeric values are 0, 0.5 and 1. The response contains `id`, `board_id` and the new `score`. Repeating a grade replaces the previous value.
+Reads return the public board fields with ordered predictions including `id`, `position`, `text`, `board_id`, `score`, `is_correct`, `rationale` and `sourceUrl`. Only full credit sets `is_correct`.
+
+### Grade a prediction
+
+Send the admin PATCH request with `Content-Type: application/json`. Each grade requires a numeric score (0, 0.5 or 1) and a public rationale (1–5,000 characters after trimming). Include an HTTP or HTTPS source link when available (up to 2,048 characters). Use only links suitable for public sharing.
+
+```json
+{
+  "score": 0.5,
+  "rationale": "The bill passed the House, but the Senate never voted on it.",
+  "sourceUrl": "https://www.congress.gov/"
+}
+```
+
+The response contains `id`, `board_id`, `score`, `rationale` and `sourceUrl`. Regrading replaces the explanation and clears the previous link if omitted. Changing or clearing prediction text resets its grade and evidence. A zero with a rationale is incorrect. A zero without one is neutral because the original schema did not distinguish ungraded cells from misses. Older full and half grades retain their scores.
 
 Invalid input returns 400, missing or invalid credentials 401, insufficient admin privileges 403 and missing or out-of-scope records 404. Run DB Push before enabling scoring to add half credit and refresh the public board view.
 

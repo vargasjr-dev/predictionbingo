@@ -26,7 +26,9 @@ test("service boards enforce ownership, current admin grants and discrete scores
   const headers = { authorization: "Bearer " + created.key, "content-type": "application/json" };
   const call = (route: Parameters<typeof serviceBoards>[1], query = {}, body?: unknown) =>
     serviceBoards(sql, route, { headers, query, body });
-  const score = (value: unknown) => call("score", cell, { score: value });
+  const rationale = "The official result confirms the outcome.";
+  const sourceUrl = "https://example.org/results";
+  const score = (value: unknown) => call("score", cell, { score: value, rationale });
   const ids = async (admin = false) => {
     const { body } = admin ? await call("adminList", { year: "2027" }) : await call("list");
     assert.ok(Array.isArray(body));
@@ -46,7 +48,7 @@ test("service boards enforce ownership, current admin grants and discrete scores
     assert.equal((await call("adminList", { year })).status, 400);
   }
   assert.equal((await call("adminGet", { id: "bad" })).status, 400);
-  assert.equal((await call("score", mine, { score: 1 })).status, 404);
+  assert.equal((await call("score", mine, { score: 1, rationale })).status, 404);
   for (const value of [null, false, "1", -1, 0.25, 2]) assert.equal((await score(value)).status, 400);
   const read = async () => {
     const { body } = await call("adminGet", theirs);
@@ -54,10 +56,23 @@ test("service boards enforce ownership, current admin grants and discrete scores
     return (body as BingoBoard).predictions![0];
   };
   assert.equal((await read()).score, 1);
+  assert.equal((await read()).rationale, null);
+  for (const body of [{}, { rationale: "   " }, { rationale: 123 }, { rationale: "x".repeat(5001) },
+    ...["javascript:alert(1)", "file:///etc/passwd", "https://user:pass@example.org", "bad url"].map(sourceUrl => ({ rationale, sourceUrl }))]) {
+    assert.equal((await call("score", cell, { score: 0, ...body })).status, 400);
+  }
+  assert.equal((await read()).score, 1);
   for (const value of [0.5, 0, 1]) {
-    assert.deepEqual((await score(value)).body, { id: cell.id, board_id: theirs.id, score: value });
+    const evidence = { score: value, rationale, sourceUrl };
+    assert.equal((await call("score", cell, { ...evidence, rationale: "  " + rationale })).status, 200);
+    const linked = await read();
+    assert.equal(linked.rationale, rationale);
+    assert.equal(linked.sourceUrl, sourceUrl);
+    assert.deepEqual((await score(value)).body, { id: cell.id, board_id: theirs.id, score: value, rationale, sourceUrl: null });
     const saved = await read();
     assert.equal(saved.score, value);
+    assert.equal(saved.rationale, rationale);
+    assert.equal(saved.sourceUrl, null);
     assert.equal(saved.is_correct, value === 1);
   }
   await sql`UPDATE bingo.users SET is_admin = false WHERE id = ${user.id}`;
