@@ -139,13 +139,15 @@
       },
       "Prediction": {
         "type": "object",
-        "required": ["id", "board_id", "position", "text", "is_correct", "score"],
+        "required": ["id", "board_id", "position", "text", "is_correct", "score", "rationale", "sourceUrl"],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "board_id": { "type": "string", "format": "uuid" },
           "position": { "type": "integer", "minimum": 0, "maximum": 24 },
           "text": { "type": "string" },
           "is_correct": { "type": "boolean" },
+          "rationale": { "type": ["string", "null"], "description": "Public explanation of the grade. A zero without a rationale has no recorded grading decision." },
+          "sourceUrl": { "type": ["string", "null"], "format": "uri", "description": "Optional public HTTP or HTTPS evidence link." },
           "score": { "type": "number", "enum": [0, 0.5, 1] }
         }
       }

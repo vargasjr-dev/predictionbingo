@@ -59,6 +59,16 @@ test("writes require the correct board session and reject expired or superseded 
   assert.equal((await call(change, "2027-01-21")).status, 403);
   assert.equal((await call(change)).status, 200);
   assert.equal((await getBoard(id)).predictions[0].text, change.text);
+  await sql`UPDATE bingo.predictions SET is_correct = true, rationale = 'Confirmed',
+    source_url = 'https://example.org' WHERE id = ${change.predictionId}`;
+  assert.equal((await call(change)).status, 200);
+  const graded = (await getBoard(id)).predictions[0];
+  assert.equal(graded.rationale, "Confirmed");
+  assert.equal(graded.sourceUrl, "https://example.org");
+  assert.equal((await call({ ...change, text: "Different" })).status, 200);
+  assert.deepEqual((await getBoard(id)).predictions[0], {
+    ...graded, text: "Different", score: 0, is_correct: false, rationale: null, sourceUrl: null,
+  });
   const unlock = { action: "unlock", id, password: create.password };
   assert.equal((await call({ ...unlock, password: "wrong password" })).status, 403);
   const owner = (await call(unlock)).body;

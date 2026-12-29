@@ -50,12 +50,14 @@ export async function writePrediction(
       FROM board CROSS JOIN generate_series(0, 24) i
       ON CONFLICT (board_id, position) DO UPDATE SET
         text = excluded.text, updated_at = now(),
+        rationale = CASE WHEN excluded.text <> '' AND p.text = excluded.text THEN p.rationale END,
+        source_url = CASE WHEN excluded.text <> '' AND p.text = excluded.text THEN p.source_url END,
         is_correct = excluded.text <> '' AND p.text = excluded.text AND p.is_correct,
         half_credit = excluded.text <> '' AND p.text = excluded.text AND p.half_credit
       WHERE p.position = ${position}
-      RETURNING id, board_id, position, text, is_correct, half_credit
+      RETURNING id, board_id, position, text, is_correct, half_credit, rationale, source_url
     )
-    SELECT id, board_id, position, text, is_correct,
+    SELECT id, board_id, position, text, is_correct, rationale, source_url AS "sourceUrl",
       CASE WHEN is_correct THEN 1 WHEN half_credit THEN 0.5 ELSE 0 END::float8 AS score
     FROM saved WHERE position = ${position}`;
   return cell ? { status: 200, body: cell } : { status: 404, body: { error: "Board not found." } };

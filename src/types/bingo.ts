@@ -5,6 +5,8 @@ export interface BingoPrediction {
   text: string;
   is_correct: boolean;
   score: 0 | 0.5 | 1;
+  rationale: string | null;
+  sourceUrl: string | null;
 }
 
 export interface BingoBoard {

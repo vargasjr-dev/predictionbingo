@@ -97,7 +97,11 @@ export async function boards(sql: Sql, input: unknown, now = Date.now()) {
 
   if (data.action === "prediction") {
     const [saved] = await sql<{ id: string }>`
-      UPDATE bingo.predictions p SET text = ${data.text}, updated_at = now()
+      UPDATE bingo.predictions p SET text = ${data.text}, updated_at = now(),
+        is_correct = p.text = ${data.text} AND p.is_correct,
+        half_credit = p.text = ${data.text} AND p.half_credit,
+        rationale = CASE WHEN p.text = ${data.text} THEN p.rationale END,
+        source_url = CASE WHEN p.text = ${data.text} THEN p.source_url END
       FROM bingo.boards b WHERE p.id = ${data.predictionId} AND p.board_id = b.id
       AND b.id = ${data.id} AND b.session_hash = ${sessionHash} AND b.session_expires > now()
       RETURNING p.id`;

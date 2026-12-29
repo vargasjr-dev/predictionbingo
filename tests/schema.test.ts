@@ -22,7 +22,7 @@ test("push initializes only bingo, upgrades boards and preserves admin grants on
     CREATE OR REPLACE VIEW bingo.public_boards AS
       SELECT id, name, year, created_at, updated_at, false AS editable, NULL::json AS predictions
       FROM bingo.boards;
-    ALTER TABLE bingo.predictions DROP COLUMN half_credit;
+    ALTER TABLE bingo.predictions DROP COLUMN half_credit, DROP COLUMN rationale, DROP COLUMN source_url;
     INSERT INTO bingo.predictions (board_id, position, is_correct) SELECT id, 0, true FROM bingo.boards;
     ALTER TABLE bingo.boards DROP COLUMN user_id;
     DROP TABLE bingo.service_accounts, bingo.sessions, bingo.accounts, bingo.verifications, bingo.users;
