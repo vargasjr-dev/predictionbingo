@@ -12,6 +12,10 @@ export function twitterIntent(board: BingoBoard, url: string) {
   return "https://twitter.com/intent/tweet?" + new URLSearchParams({ text: tweetText(board), url });
 }
 
+export function boardSharePath(id: string) {
+  return `/share/${encodeURIComponent(id)}`;
+}
+
 export function boardImagePath(id: string) {
-  return `/api/boards?id=${encodeURIComponent(id)}&image=1`;
+  return `/cards/${encodeURIComponent(id)}.png`;
 }
