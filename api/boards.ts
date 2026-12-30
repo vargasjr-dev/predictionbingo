@@ -1,3 +1,5 @@
+import { fromNodeHeaders } from "better-auth/node";
+import { getAuth } from "../server/auth.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { connectSql } from "../server/sql.js";
 import { boards } from "../server/boards.js";
@@ -17,7 +19,11 @@ export default async function handler(req: IncomingMessage & { body: unknown }, 
 
   try {
     const sql = connectSql();
-    const { status, body } = await boards(sql, req.body);
+    const action = (req.body as { action?: unknown } | null)?.action;
+    const session = action === "mine" || action === "start" || action === "prediction"
+      ? await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) })
+      : null;
+    const { status, body } = await boards(sql, req.body, Date.now(), session?.user.id);
     res.statusCode = status;
     res.end(JSON.stringify(body));
   } catch {

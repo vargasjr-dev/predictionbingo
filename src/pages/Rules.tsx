@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Trophy, Mail, Star, Grid3X3, Target } from "lucide-react";
+import { ArrowLeft, Mail, Star, Grid3X3, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const Rules = () => {
@@ -132,20 +132,6 @@ const Rules = () => {
             <p className="text-muted-foreground leading-relaxed">
               Add your email when creating your board to receive <span className="text-foreground font-medium">monthly updates</span> on 
               your predictions. We&apos;ll let you know which predictions have come true and your current score.
-            </p>
-          </div>
-
-          {/* Prize */}
-          <div className="bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/30 rounded-xl p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-primary/30 flex items-center justify-center">
-                <Trophy className="w-5 h-5 text-primary" />
-              </div>
-              <h2 className="text-xl font-semibold">Grand Prize</h2>
-            </div>
-            <p className="text-muted-foreground leading-relaxed">
-              The player with the highest score at the end of the year wins{" "}
-              <span className="text-primary font-bold">100 Vellum credits</span>!
             </p>
           </div>
         </div>

@@ -1,3 +1,5 @@
+import { useMyBoards } from "@/hooks/use-my-boards";
+import { useAccount } from "@/hooks/use-account";
 import { isOpen } from "@/lib/season.js";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -22,6 +24,10 @@ import { Textarea } from "@/components/ui/textarea";
 const BoardEdit = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const account = useAccount();
+  const mine = useMyBoards();
+  const owner = mine.data?.some(b => b.id === id);
+
   const { toast } = useToast();
   
   const [board, setBoard] = useState<BingoBoard | null>(null);
@@ -113,7 +119,7 @@ const BoardEdit = () => {
     if (!success) {
       toast({
         title: "Error",
-        description: "Save failed. Copy your changes and unlock the board again.",
+        description: "Save failed. Copy your changes and check your sign-in or board access.",
         variant: "destructive",
       });
       return;
@@ -156,7 +162,7 @@ const BoardEdit = () => {
     if (!success) {
       toast({
         title: "Error",
-        description: "Save failed. Copy your changes and unlock the board again.",
+        description: "Save failed. Copy your changes and check your sign-in or board access.",
         variant: "destructive",
       });
       return;
@@ -266,7 +272,7 @@ const BoardEdit = () => {
 
   const filledCount = predictions.filter(p => p.text.trim().length > 0).length;
 
-  if (isLoading) {
+  if (isLoading || account.isPending || (account.data && mine.isPending)) {
     return (
       <div className="min-h-screen bg-gradient-hero flex items-center justify-center">
         <div className="animate-pulse text-primary">Loading...</div>
@@ -286,11 +292,11 @@ const BoardEdit = () => {
     );
   }
 
-  if (!board.editable || !isOpen(board.year)) {
+  if ((!owner && !board.editable) || !isOpen(board.year)) {
     return <div className="p-12 text-center">This board is read-only. <Button onClick={() => navigate(`/board/${board.id}`)}>View board</Button></div>;
   }
 
-  if (!isAuthenticated) {
+  if (!owner && !isAuthenticated) {
     return (
       <div className="min-h-screen bg-gradient-hero flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 animate-fade-in">
@@ -399,7 +405,7 @@ const BoardEdit = () => {
                 <span className="hidden sm:inline">Share</span>
               </Button>
             )}
-            <Button
+            {isAuthenticated && <Button
               variant="outline"
               size="sm"
               onClick={() => setShowSettings(!showSettings)}
@@ -408,7 +414,7 @@ const BoardEdit = () => {
               <Settings className="w-4 h-4" />
               <span className="hidden sm:inline">Settings</span>
               {showSettings ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </Button>
+            </Button>}
             <span className={cn(
               "text-sm font-mono",
               filledCount === 25 ? "text-success" : "text-muted-foreground"
@@ -419,7 +425,7 @@ const BoardEdit = () => {
         </header>
 
         {/* Settings Panel */}
-        {showSettings && (
+        {isAuthenticated && showSettings && (
           <div className="mb-8 animate-fade-in bg-card border border-border rounded-xl p-6 max-w-2xl mx-auto">
             <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <Settings className="w-5 h-5 text-primary" />
