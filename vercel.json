@@ -4,5 +4,12 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!api/|openapi[.]json$).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/board/:id",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|Discordbot).*" }],
+      "destination": "/api/boards?id=:id"
+    },
+    { "source": "/((?!api/|openapi[.]json$).*)", "destination": "/index.html" }
+  ]
 }

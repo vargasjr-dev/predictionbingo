@@ -1,3 +1,4 @@
+import { shareBoard } from "../server/share.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { getAuth } from "../server/auth.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -5,10 +6,11 @@ import { connectSql } from "../server/sql.js";
 import { boards } from "../server/boards.js";
 
 export default async function handler(req: IncomingMessage & { body: unknown }, res: ServerResponse) {
+  if (req.method === "GET" || req.method === "HEAD") return shareBoard(req, res);
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "private, no-store");
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+    res.setHeader("Allow", "GET, HEAD, POST");
     res.statusCode = 405;
     return res.end("{}");
   }
