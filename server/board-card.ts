@@ -1,4 +1,4 @@
-import { ImageResponse } from "@vercel/og";
+import { createElement as h } from "react";
 import { boardImagePath, getCorrectCount } from "../src/lib/board-share.js";
 import type { BingoBoard, BingoPrediction } from "../src/types/bingo.js";
 
@@ -36,38 +36,36 @@ function grade(cell: BingoPrediction) {
   return ["#161831", "#42425c", ""];
 }
 
+function tile(cell: BingoPrediction) {
+  const [backgroundColor, border, symbol] = grade(cell);
+  const icon = symbol === "✓"
+    ? h("svg", { width: 26, height: 26, viewBox: "0 0 24 24" },
+        h("path", { d: "M4 12l5 5L20 6", stroke: "white", strokeWidth: 2.5, fill: "none" }))
+    : symbol && h("div", { style: { fontSize: 24 } }, symbol);
+  return h("div", { key: cell.position, style: {
+    display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center",
+    boxSizing: "border-box", width: 304, height: 129, borderRadius: 14, backgroundColor,
+    border: "2px solid " + border, color: cell.score === 0.5 ? "#382a06" : "white", padding: 8,
+  } }, icon, h("div", {
+    style: { fontSize: 21, textAlign: "center", lineClamp: 3, wordBreak: "break-word" },
+  }, Array.from(cell.text || "—").slice(0, 120).join("")));
+}
+
 // A 2:1 layout keeps the whole grid within Twitter's large-image crop.
 export async function cardPng(board: BingoBoard) {
+  const { ImageResponse } = await import("@vercel/og");
   const predictions = board.predictions ?? [];
-  const card = (
-    <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%",
-      boxSizing: "border-box", padding: 24, color: "white", backgroundImage: "linear-gradient(130deg,#13152e,#371c42,#12142b)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", boxSizing: "border-box", height: 72, padding: "0 10px 16px" }}>
-        <div style={{ fontSize: 34, maxWidth: 920, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {board.name}’s {board.year} predictions
-        </div>
-        <div style={{ fontSize: 30, color: "#ffb52e" }}>Prediction Bingo • {getCorrectCount(predictions)}/25</div>
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {predictions.map(cell => {
-          const [backgroundColor, border, symbol] = grade(cell);
-          return (
-            <div key={cell.position} style={{ display: "flex", flexDirection: "column", justifyContent: "center",
-              alignItems: "center", boxSizing: "border-box", width: 304, height: 129, borderRadius: 14, backgroundColor,
-              border: "2px solid " + border, color: cell.score === 0.5 ? "#382a06" : "white", padding: 8 }}>
-              {symbol === "✓" ? (
-                <svg width="26" height="26" viewBox="0 0 24 24">
-                  <path d="M4 12l5 5L20 6" stroke="white" strokeWidth="2.5" fill="none" />
-                </svg>
-              ) : symbol && <div style={{ fontSize: 24 }}>{symbol}</div>}
-              <div style={{ fontSize: 21, textAlign: "center", lineClamp: 3, wordBreak: "break-word" }}>
-                {Array.from(cell.text || "—").slice(0, 120).join("")}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+  const header = h("div", { style: {
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+    boxSizing: "border-box", height: 72, padding: "0 10px 16px",
+  } },
+    h("div", { style: { fontSize: 34, maxWidth: 920, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
+      `${board.name}’s ${board.year} predictions`),
+    h("div", { style: { fontSize: 30, color: "#ffb52e" } }, `Prediction Bingo • ${getCorrectCount(predictions)}/25`),
   );
+  const card = h("div", { style: {
+    display: "flex", flexDirection: "column", width: "100%", height: "100%", boxSizing: "border-box",
+    padding: 24, color: "white", backgroundImage: "linear-gradient(130deg,#13152e,#371c42,#12142b)",
+  } }, header, h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, predictions.map(tile)));
   return Buffer.from(await new ImageResponse(card, { width: 1600, height: 800 }).arrayBuffer());
 }

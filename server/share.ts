@@ -1,3 +1,4 @@
+import { cardHtml, cardPng } from "./board-card.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { connectSql } from "./sql.js";
@@ -14,7 +15,6 @@ export async function shareBoard(req: IncomingMessage & { query?: unknown }, res
     if (!board) return res.writeHead(404).end();
     const origin = req.headers.host === "bingo.vargasjr.dev"
       ? "https://bingo.vargasjr.dev" : "https://predictionbingo.vercel.app";
-    const { cardHtml, cardPng } = await import("./board-card.js");
     const image = query.data.image;
     const body = req.method === "HEAD" ? undefined : image ? await cardPng(board) : cardHtml(board, origin);
     res.setHeader("Content-Type", image ? "image/png" : "text/html; charset=utf-8");

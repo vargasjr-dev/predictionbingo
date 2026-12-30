@@ -3,10 +3,13 @@ import type { BingoBoard, BingoPrediction } from "../types/bingo.js";
 export const getCorrectCount = (predictions: BingoPrediction[]) =>
   predictions.reduce((sum, p) => sum + (p.score ?? Number(p.is_correct)), 0);
 
-export function twitterIntent(board: BingoBoard, url: string) {
+export function tweetText(board: BingoBoard) {
   const count = Math.floor(getCorrectCount(board.predictions ?? []));
-  const text = `Got ${count}/25 predictions right on my ${board.year} prediction bingo board! Check it out here:`;
-  return "https://twitter.com/intent/tweet?" + new URLSearchParams({ text, url });
+  return `Got ${count}/25 predictions right on my ${board.year} prediction bingo board! Check it out here:`;
+}
+
+export function twitterIntent(board: BingoBoard, url: string) {
+  return "https://twitter.com/intent/tweet?" + new URLSearchParams({ text: tweetText(board), url });
 }
 
 export function boardImagePath(id: string) {
