@@ -3,13 +3,13 @@ import { Check, Link, Share2, Twitter } from "lucide-react";
 import { BingoGrid } from "@/components/BingoGrid";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { boardImagePath, tweetText, twitterIntent } from "@/lib/board-share";
+import { boardImagePath, boardSharePath, tweetText, twitterIntent } from "@/lib/board-share";
 import type { BingoBoard } from "@/types/bingo";
 
 export function ShareBoard({ board }: { board: BingoBoard }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
   const [failed, setFailed] = useState(false);
-  const link = new URL(`/board/${board.id}`, window.location.origin).href;
+  const link = new URL(boardSharePath(board.id), window.location.origin).href;
 
   async function copyLink() {
     try {

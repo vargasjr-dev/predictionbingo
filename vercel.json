@@ -5,6 +5,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/share/:id", "destination": "/api/boards?id=:id" },
+    { "source": "/cards/:id.png", "destination": "/api/boards?id=:id&image=1" },
     {
       "source": "/board/:id",
       "has": [{ "type": "header", "key": "user-agent", "value": ".*(Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|Discordbot).*" }],

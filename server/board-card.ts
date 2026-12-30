@@ -1,5 +1,5 @@
 import { createElement as h } from "react";
-import { boardImagePath, getCorrectCount } from "../src/lib/board-share.js";
+import { boardImagePath, boardSharePath, getCorrectCount } from "../src/lib/board-share.js";
 import type { BingoBoard, BingoPrediction } from "../src/types/bingo.js";
 
 function title(board: BingoBoard) {
@@ -12,21 +12,31 @@ function escapeHtml(value: string) {
 
 export function cardHtml(board: BingoBoard, origin: string) {
   const heading = escapeHtml(title(board));
-  const boardUrl = escapeHtml(origin + "/board/" + board.id);
+  const boardUrl = escapeHtml("/board/" + encodeURIComponent(board.id));
+  const shareUrl = escapeHtml(origin + boardSharePath(board.id));
   const image = escapeHtml(origin + boardImagePath(board.id));
   return `<!doctype html><html lang="en"><head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${heading}</title>
     <meta property="og:type" content="website">
-    <meta property="og:url" content="${boardUrl}">
+    <meta property="og:url" content="${shareUrl}">
     <meta property="og:title" content="${heading}">
     <meta property="og:description" content="See all 25 predictions and how they scored.">
     <meta property="og:image" content="${image}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1600">
+    <meta property="og:image:height" content="800">
+    <meta property="og:image:alt" content="${heading}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${heading}">
+    <meta name="twitter:description" content="See all 25 predictions and how they scored.">
     <meta name="twitter:image" content="${image}">
     <meta name="twitter:image:alt" content="${heading}">
-  </head><body><a href="${boardUrl}">${heading}</a></body></html>`;
+  </head><body>
+    <a id="board" href="${boardUrl}">${heading}</a>
+    <script>if (location.pathname.startsWith("/share/")) location.replace(document.getElementById("board").href)</script>
+  </body></html>`;
 }
 
 function grade(cell: BingoPrediction) {
@@ -38,6 +48,9 @@ function grade(cell: BingoPrediction) {
 
 function tile(cell: BingoPrediction) {
   const [backgroundColor, border, symbol] = grade(cell);
+  // Use the space above and below short predictions without cropping longer ones.
+  const text = Array.from(cell.text || "—").slice(0, 120).join("");
+  const fontSize = text.length <= 28 ? 30 : text.length <= 46 ? 24 : 21;
   const icon = symbol === "✓"
     ? h("svg", { width: 26, height: 26, viewBox: "0 0 24 24" },
         h("path", { d: "M4 12l5 5L20 6", stroke: "white", strokeWidth: 2.5, fill: "none" }))
@@ -47,8 +60,8 @@ function tile(cell: BingoPrediction) {
     boxSizing: "border-box", width: 304, height: 129, borderRadius: 14, backgroundColor,
     border: "2px solid " + border, color: cell.score === 0.5 ? "#382a06" : "white", padding: 8,
   } }, icon, h("div", {
-    style: { fontSize: 21, textAlign: "center", lineClamp: 3, wordBreak: "break-word" },
-  }, Array.from(cell.text || "—").slice(0, 120).join("")));
+    style: { fontSize, textAlign: "center", lineClamp: fontSize === 30 ? 2 : 3, wordBreak: "break-word" },
+  }, text));
 }
 
 // A 2:1 layout keeps the whole grid within Twitter's large-image crop.

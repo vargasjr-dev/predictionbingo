@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardHtml, cardPng } from "../server/board-card.js";
-import { tweetText, twitterIntent } from "../src/lib/board-share.js";
+import { boardSharePath, boardImagePath, tweetText, twitterIntent } from "../src/lib/board-share.js";
 import type { BingoBoard } from "../src/types/bingo.js";
 
 const id = "12345678-1234-4123-9123-123456789012";
@@ -17,7 +18,7 @@ const board: BingoBoard = {
 const origin = "https://bingo.vargasjr.dev";
 
 test("Twitter draft rounds down and includes one public board link", () => {
-  const link = origin + "/board/" + id;
+  const link = origin + boardSharePath(id);
   const intent = new URL(twitterIntent(board, link));
   assert.equal(intent.origin + intent.pathname, "https://twitter.com/intent/tweet");
   assert.equal(intent.searchParams.get("text"), tweetText(board));
@@ -25,12 +26,26 @@ test("Twitter draft rounds down and includes one public board link", () => {
   assert.deepEqual(intent.searchParams.getAll("url"), [link]);
 });
 
+test("share and PNG routes precede the SPA fallback for every user agent", () => {
+  const { rewrites } = JSON.parse(readFileSync("vercel.json", "utf8"));
+  assert.deepEqual(rewrites.slice(0, 2), [
+    { source: "/share/:id", destination: "/api/boards?id=:id" },
+    { source: "/cards/:id.png", destination: "/api/boards?id=:id&image=1" },
+  ]);
+  assert.equal(boardSharePath(id), `/share/${id}`);
+  assert.equal(boardImagePath(id), `/cards/${id}.png`);
+});
+
 test("board cards escape names and preserve the fractional score", () => {
   const html = cardHtml(board, origin);
   assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
-  assert.ok(html.includes(`name="twitter:image" content="${origin}/api/boards?id=${id}&amp;image=1"`));
+  assert.ok(html.includes(`name="twitter:image" content="${origin}/cards/${id}.png"`));
   assert.ok(html.includes("10.5/25"));
-  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes('Vargas &lt;script&gt;&quot;&amp;'));
+  assert.equal(html.match(/<script>/g)?.length, 1);
+  assert.ok(html.includes(`href="/board/${id}"`));
+  assert.ok(html.includes(`property="og:url" content="${origin}${boardSharePath(id)}"`));
+  assert.ok(html.includes(`property="og:image" content="${origin}${boardImagePath(id)}"`));
   assert.ok(!html.includes("Evidence"));
 });
 
