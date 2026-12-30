@@ -139,13 +139,14 @@ test("signed-in owners can resume, list and edit only their own open boards", as
   const board = await getBoard(id);
   assert.equal(board.editable, false);
   assert.equal(board.predictions.length, 25);
-  const change = { action: "prediction", id, predictionId: board.predictions[0].id, text: "From the UI" };
+  const change = { action: "prediction", id, predictionId: board.predictions[0].id, text: "From the UI", notes: " Public notes " };
   assert.equal((await boards(sql, change, open)).status, 403);
   assert.equal((await boards(sql, change, open, bob.id)).status, 403);
   assert.equal((await boards(sql, change, closed, alice.id)).status, 403);
   assert.equal((await boards(sql, change, open, alice.id)).status, 200);
   assert.deepEqual(await boards(sql, start, open, alice.id), result);
   assert.equal((await getBoard(id)).predictions[0].text, change.text);
+  assert.equal((await getBoard(id)).predictions[0].notes, "Public notes");
   const [old] = await sql<{ id: string }>`
     INSERT INTO bingo.boards (name, year, user_id) VALUES ('Prior', 2026, ${alice.id}) RETURNING id`;
   const [prior] = await sql<{ id: string }>`

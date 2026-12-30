@@ -83,6 +83,19 @@ export function BingoGrid({ predictions, onToggle, editable = false, compact = f
                 {selected.text || "Empty prediction"}
               </DialogDescription>
             </DialogHeader>
+            {selected.notes?.trim() && (
+              <details key={selected.id} className="min-w-0 border-t pt-3">
+                <summary className="cursor-pointer font-medium text-primary">Notes</summary>
+                <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+                  {selected.notes.split(/(https?:\/\/[^\s]+)/gi).map((part, index) =>
+                    index % 2 === 1 ? (
+                      <a key={index} href={part} target="_blank" rel="noopener noreferrer"
+                        className="text-primary underline underline-offset-2">{part}</a>
+                    ) : part
+                  )}
+                </div>
+              </details>
+            )}
             {selectedGrade && (
               <section className="min-w-0 border-t pt-4 space-y-3">
                 <div className={cn("flex items-center gap-2 font-semibold", selectedGrade.accent)}>

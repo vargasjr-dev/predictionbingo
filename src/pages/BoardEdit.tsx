@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { getBoardById, updatePrediction, verifyPassword, getSession, updateBoardDetails } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2, Share2 } from "lucide-react";
+import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2, NotebookPen, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -50,10 +50,10 @@ const BoardEdit = () => {
   const [showCelebration, setShowCelebration] = useState(false);
   const hasShownCelebration = useRef(false);
   
-  // Mobile modal state
   const isMobile = useIsMobile();
-  const [mobileEditIndex, setMobileEditIndex] = useState<number | null>(null);
-  const [mobileEditText, setMobileEditText] = useState("");
+  const [dialogEditIndex, setDialogEditIndex] = useState<number | null>(null);
+  const [dialogEditText, setDialogEditText] = useState("");
+  const [dialogNotes, setDialogNotes] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   useEffect(() => {
@@ -101,15 +101,14 @@ const BoardEdit = () => {
     );
   };
 
-  const handleCellBlur = async (index: number) => {
+  const savePrediction = async (index: number, text: string, rawNotes?: string | null) => {
     const prediction = predictions[index];
-    if (!prediction) return;
-    
+    if (!prediction || savingCells.has(index)) return;
+    const notes = text.trim() ? rawNotes?.trim() || null : null;
     setSavingCells(prev => new Set(prev).add(index));
     setEditingIndex(null);
-    
-    const success = await updatePrediction(id, prediction.id, prediction.text);
-    
+
+    const success = await updatePrediction(id, prediction.id, text, notes);
     setSavingCells(prev => {
       const next = new Set(prev);
       next.delete(index);
@@ -125,63 +124,36 @@ const BoardEdit = () => {
       return;
     }
 
-    // Check if all 25 cells are now filled
-    const updatedFilledCount = predictions.filter(p => p.text.trim().length > 0).length;
-    if (updatedFilledCount === 25 && !hasShownCelebration.current) {
+    setPredictions(prev => prev.map((p, i) => i === index ? { ...p, text, notes } : p));
+    if (predictions.every((p, i) => (i === index ? text : p.text).trim()) && !hasShownCelebration.current) {
       hasShownCelebration.current = true;
       setTimeout(() => setShowCelebration(true), 300);
     }
+    return true;
   };
 
-  const handleMobileEditOpen = (index: number) => {
-    setMobileEditIndex(index);
-    setMobileEditText(predictions[index]?.text || "");
+  const handleCellBlur = (index: number) => {
+    const { text, notes } = predictions[index];
+    void savePrediction(index, text, notes);
   };
 
-  const handleMobileEditSave = async () => {
-    if (mobileEditIndex === null) return;
-    
-    // Update local state
-    handlePredictionChange(mobileEditIndex, mobileEditText);
-    
-    // Save to server
-    const prediction = predictions[mobileEditIndex];
-    if (!prediction) return;
-    
-    setSavingCells(prev => new Set(prev).add(mobileEditIndex));
-    setMobileEditIndex(null);
-    
-    const success = await updatePrediction(id, prediction.id, mobileEditText);
-    
-    setSavingCells(prev => {
-      const next = new Set(prev);
-      next.delete(mobileEditIndex!);
-      return next;
-    });
+  const handleDialogEditOpen = (index: number) => {
+    setDialogEditIndex(index);
+    setDialogEditText(predictions[index].text);
+    setDialogNotes(predictions[index].notes ?? "");
+  };
 
-    if (!success) {
-      toast({
-        title: "Error",
-        description: "Save failed. Copy your changes and check your sign-in or board access.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Check if all 25 cells are now filled
-    const updatedPredictions = predictions.map((p, i) => 
-      i === mobileEditIndex ? { ...p, text: mobileEditText } : p
-    );
-    const updatedFilledCount = updatedPredictions.filter(p => p.text.trim().length > 0).length;
-    if (updatedFilledCount === 25 && !hasShownCelebration.current) {
-      hasShownCelebration.current = true;
-      setTimeout(() => setShowCelebration(true), 300);
+  const handleDialogEditSave = async () => {
+    if (dialogEditIndex === null) return;
+    if (await savePrediction(dialogEditIndex, dialogEditText, dialogNotes)) {
+      setDialogEditIndex(null);
     }
   };
 
   const handleCellClick = (index: number) => {
+    if (savingCells.has(index)) return;
     if (isMobile) {
-      handleMobileEditOpen(index);
+      handleDialogEditOpen(index);
     } else {
       setEditingIndex(index);
     }
@@ -495,7 +467,7 @@ const BoardEdit = () => {
               <div
                 key={prediction.id}
                 className={cn(
-                  "aspect-square rounded-lg border-2 transition-all duration-200 p-1 sm:p-2 flex items-center justify-center relative",
+                  "group aspect-square rounded-lg border-2 transition-all duration-200 p-1 sm:p-2 flex items-center justify-center relative",
                   editingIndex === index
                     ? "border-primary bg-primary/10 ring-2 ring-primary/20"
                     : prediction.text.trim()
@@ -505,6 +477,21 @@ const BoardEdit = () => {
                 )}
                 onClick={() => handleCellClick(index)}
               >
+                {!isMobile && editingIndex !== index && !savingCells.has(index) && (
+                  <button
+                    type="button"
+                    aria-label={`Edit notes for prediction ${index + 1}`}
+                    title="Edit prediction and notes"
+                    className={cn("absolute top-0 right-0 rounded-md p-2 text-primary hover:bg-secondary",
+                      !prediction.notes && "opacity-0 group-hover:opacity-100 focus:opacity-100")}
+                    onClick={event => {
+                      event.stopPropagation();
+                      handleDialogEditOpen(index);
+                    }}
+                  >
+                    <NotebookPen className="size-4" />
+                  </button>
+                )}
                 {savingCells.has(index) && (
                   <div className="absolute top-1 right-1">
                     <Loader2 className="w-3 h-3 animate-spin text-primary" />
@@ -545,25 +532,43 @@ const BoardEdit = () => {
           </div>
         </div>
 
-        {/* Mobile Edit Modal */}
-        <Dialog open={mobileEditIndex !== null} onOpenChange={(open) => !open && setMobileEditIndex(null)}>
-          <DialogContent className="max-w-md">
+        {/* Prediction editor */}
+        <Dialog open={dialogEditIndex !== null} onOpenChange={(open) => !open && setDialogEditIndex(null)}>
+          <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-lg">Prediction #{(mobileEditIndex ?? 0) + 1}</DialogTitle>
+              <DialogTitle className="text-lg">Prediction #{(dialogEditIndex ?? 0) + 1}</DialogTitle>
             </DialogHeader>
             <div className="py-4 space-y-4">
               <Textarea
                 autoFocus
-                value={mobileEditText}
-                onChange={(e) => setMobileEditText(e.target.value)}
+                aria-label="Prediction"
+                maxLength={5000}
+                value={dialogEditText}
+                onChange={(e) => setDialogEditText(e.target.value)}
                 placeholder="Enter your prediction..."
                 className="min-h-[120px] resize-none"
               />
+              <div className="space-y-2">
+                <Label htmlFor="prediction-notes">Notes (optional, public)</Label>
+                <Textarea
+                  id="prediction-notes"
+                  disabled={!dialogEditText.trim()}
+                  value={dialogNotes}
+                  maxLength={5000}
+                  onChange={event => setDialogNotes(event.target.value)}
+                  placeholder="Add context, baseline figures or source links…"
+                  className="min-h-[120px]"
+                />
+              </div>
+              {!dialogEditText.trim() && dialogNotes.trim() && (
+                <p className="text-sm text-muted-foreground">Clearing the prediction also removes its notes.</p>
+              )}
               <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={() => setMobileEditIndex(null)}>
+                <Button variant="outline" onClick={() => setDialogEditIndex(null)}>
                   Cancel
                 </Button>
-                <Button onClick={handleMobileEditSave}>
+                <Button onClick={handleDialogEditSave}
+                  disabled={savingCells.has(dialogEditIndex ?? -1)}>
                   Save
                 </Button>
               </div>
@@ -573,11 +578,15 @@ const BoardEdit = () => {
 
         {/* Instructions */}
         <div className="mt-8 text-center animate-fade-in" style={{ animationDelay: '0.2s' }}>
-          <p className="text-sm text-muted-foreground">
-            Press <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Enter</kbd> to finish editing a cell, 
-            or <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Shift + Enter</kbd> for new line.
-            Changes are saved automatically.
-          </p>
+          {isMobile ? (
+            <p className="text-sm text-muted-foreground">Tap a cell to edit its prediction and public notes.</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Press <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Enter</kbd> to finish editing a cell,
+              or <kbd className="px-1.5 py-0.5 bg-secondary rounded text-xs font-mono">Shift + Enter</kbd> for new line.
+              Use the notebook icon to edit public notes.
+            </p>
+          )}
         </div>
       </div>
     </div>

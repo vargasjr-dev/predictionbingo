@@ -64,7 +64,7 @@ Send the same bearer header on every request. A browser session alone cannot aut
 
 The three admin routes require a service account whose owner currently has `is_admin`. The four owner operations always use `boards.user_id`, even for admins. Password-only boards without a user link are excluded. Names and contact emails never establish ownership.
 
-Reads return the public board fields with ordered predictions including `id`, `position`, `text`, `board_id`, `score`, `is_correct`, `rationale` and `sourceUrl`. Only full credit sets `is_correct`.
+Reads return the public board fields with ordered predictions including `id`, `position`, `text`, `notes`, `board_id`, `score`, `is_correct`, `rationale` and `sourceUrl`. Only full credit sets `is_correct`.
 
 ### Grade a prediction
 
@@ -86,7 +86,11 @@ Invalid input returns 400, missing or invalid credentials 401, insufficient admi
 
 The server selects the owner from the key and the season from the UTC submission window. The 2027 window opens on December 26, 2026 and closes at the start of January 21, 2027. These dates roll forward each season. Even keys owned by admins cannot choose another user or season.
 
-Positions run from 0 (top left) to 24 (bottom right). PUT takes only `text` (1–5000 characters after trimming). The first PUT creates a public board named after the user with 25 cells. Subsequent writes reuse the board and cell IDs. Changing the text clears the previous grade. DELETE takes no body and returns 404 if no board exists. Both methods return the saved cell.
+Positions run from 0 (top left) to 24 (bottom right). PUT requires `text` (1–5000 characters after trimming) and accepts optional public `notes` (up to 5000 characters after trimming). Null or blank notes clear the field. Omitted notes are preserved for identical text and cleared on replacement or deletion. Notes alone never change a grade.
+
+Open the prediction editor on mobile or use the notebook icon on desktop to add context and source URLs. Viewers can expand Notes on predictions that have them.
+
+The first PUT creates a public board named after the user with 25 cells. Subsequent writes reuse the board and cell IDs. Changing the text clears the previous grade. DELETE takes no body and returns 404 if no board exists. Both methods return the saved cell.
 
 ```sh
 curl -X PUT https://bingo.vargasjr.dev/api/service/predictions/0 \

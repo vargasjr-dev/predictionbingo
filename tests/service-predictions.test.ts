@@ -37,6 +37,7 @@ test("prediction writes use the linked owner, open season and a stable 25-cell g
     assert.equal((await call({ query: { position } })).status, 400);
   }
   for (const body of [{ text: " " }, { text: "a".repeat(5001) }, { text: "x", score: 1 },
+    { text: "x", notes: "a".repeat(5001) }, { text: "x", notes: 42 },
     { text: "x", year: 2026 }, { text: "x", userId: bob.id }]) assert.equal((await call({ body })).status, 400);
   assert.equal((await call({ ...clear, query: { position: "0", year: "2026" } })).status, 400);
   assert.equal((await call(clear)).status, 404);
@@ -60,10 +61,14 @@ test("prediction writes use the linked owner, open season and a stable 25-cell g
   const evidence = { rationale: "Partly true.", sourceUrl: "https://example.org" };
   await sql`UPDATE bingo.predictions SET half_credit = true, rationale = ${evidence.rationale},
     source_url = ${evidence.sourceUrl} WHERE id = ${before[0].id}`;
-  assert.deepEqual((await call()).body, { ...first.body, ...evidence, score: 0.5 });
+  const annotated = { ...first.body, ...evidence, score: 0.5, notes: "Baseline" };
+  assert.deepEqual((await call({ body: { text: "First", notes: " Baseline " } })).body, annotated);
+  assert.deepEqual((await call()).body, annotated);
+  assert.deepEqual((await call({ body: { text: "First", notes: " " } })).body, { ...annotated, notes: null });
+  await call({ body: { text: "First", notes: "Baseline" } });
   assert.deepEqual((await call({ body: { text: "Changed" } }, end - 1)).body, { ...first.body, text: "Changed" });
   assert.equal((await call(clear, end)).status, 403);
-  await sql`UPDATE bingo.predictions SET rationale = 'Incorrect' WHERE id = ${before[0].id}`;
+  await sql`UPDATE bingo.predictions SET notes = 'Source', rationale = 'Incorrect' WHERE id = ${before[0].id}`;
   assert.deepEqual((await call(clear)).body, { ...first.body, text: "" });
   assert.deepEqual(await cells(), [{ id: before[0].id, text: "" }, ...before.slice(1)]);
   assert.equal((await call({}, Date.UTC(2027, 11, 26))).status, 200);

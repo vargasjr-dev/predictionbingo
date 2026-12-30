@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Sql } from "./sql.js";
 import type { BingoBoard } from "../src/types/bingo.js";
+import { predictionNotes } from "./prediction-notes.js";
 import { z } from "zod";
 import { currentSeason, isOpen } from "../src/lib/season.js";
 
@@ -33,7 +34,7 @@ const request = z.discriminatedUnion("action", [
   z.object({ action: z.literal("get"), id: uuid }),
   z.object({ action: z.literal("create"), year, name, email, password }),
   z.object({ action: z.literal("unlock"), id: uuid, password }),
-  z.object({ action: z.literal("prediction"), id: uuid, token: session.token.optional(), predictionId: uuid, text: z.string().max(5000) }),
+  z.object({ action: z.literal("prediction"), id: uuid, token: session.token.optional(), predictionId: uuid, text: z.string().max(5000), notes: predictionNotes }),
   z.object({ action: z.literal("settings"), ...session, name: name.optional(), email, newPassword: password.optional() }),
 ]);
 
@@ -124,6 +125,9 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
     const sessionHash = data.token ? digest(data.token) : null;
     const [saved] = await sql<{ id: string }>`
       UPDATE bingo.predictions p SET text = ${data.text}, updated_at = now(),
+        notes = CASE WHEN ${!data.text.trim()} THEN NULL
+                     WHEN ${data.notes !== undefined} THEN ${data.notes ?? null}::text
+                     WHEN p.text = ${data.text} THEN p.notes END,
         is_correct = p.text = ${data.text} AND p.is_correct,
         half_credit = p.text = ${data.text} AND p.half_credit,
         rationale = CASE WHEN p.text = ${data.text} THEN p.rationale END,

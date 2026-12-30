@@ -74,7 +74,10 @@
             "application/json": {
               "schema": {
                 "type": "object", "additionalProperties": false, "required": ["text"],
-                "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 5000, "pattern": "\\S" } }
+                "properties": {
+                  "notes": { "type": ["string", "null"], "maxLength": 5000, "description": "Public context and sources. Null or blank clears notes. Omission keeps notes only if the prediction text is unchanged." },
+                  "text": { "type": "string", "minLength": 1, "maxLength": 5000, "pattern": "\\S" }
+                }
               },
               "example": { "text": "A rookie wins the championship" }
             }
@@ -91,7 +94,7 @@
       "delete": {
         "operationId": "clearPrediction",
         "summary": "Clear a prediction for the open season",
-        "description": "Resets the text and score. The board, cell ID and position are preserved. Send no request body.",
+        "description": "Resets the text, notes and score. The board, cell ID and position are preserved. Send no request body.",
         "responses": {
           "200": { "$ref": "#/components/responses/Prediction" },
           "400": { "description": "Invalid position or unexpected input" },
@@ -146,6 +149,7 @@
           "position": { "type": "integer", "minimum": 0, "maximum": 24 },
           "text": { "type": "string" },
           "is_correct": { "type": "boolean" },
+          "notes": { "type": ["string", "null"], "description": "Optional public context from the author." },
           "rationale": { "type": ["string", "null"], "description": "Public explanation of the grade. A zero without a rationale has no recorded grading decision." },
           "sourceUrl": { "type": ["string", "null"], "format": "uri", "description": "Optional public HTTP or HTTPS evidence link." },
           "score": { "type": "number", "enum": [0, 0.5, 1] }
