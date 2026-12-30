@@ -1,3 +1,6 @@
+import { useAccount } from "@/hooks/use-account";
+import { useMyBoards } from "@/hooks/use-my-boards";
+import { StartBoard } from "@/components/StartBoard";
 import { currentSeason, isOpen } from "@/lib/season.js";
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
@@ -14,6 +17,9 @@ const Index = () => {
   const [boards, setBoards] = useState<BingoBoard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const { data: account } = useAccount();
+  const { data: mine } = useMyBoards();
+  const ownBoard = mine?.find(board => board.year === selectedYear);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const loadBoards = useCallback(async () => {
@@ -88,7 +94,10 @@ const Index = () => {
               Boards lock January 20th, {selectedYear}
             </span>
           </div>
-          {isOpen(selectedYear) && <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />}
+          {isOpen(selectedYear) && (account ? ownBoard ?
+            <Button asChild><Link to={`/board/${ownBoard.id}/edit`}>Edit my board</Link></Button>
+            : <StartBoard year={selectedYear} /> : account === null &&
+            <CreateBoardDialog year={selectedYear} onCreated={loadBoards} />)}
         </div>
 
         {/* Boards Grid */}
@@ -102,7 +111,7 @@ const Index = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {boards.map((board, index) => (
               <div key={board.id} style={{ animationDelay: `${0.3 + index * 0.1}s` }} className="animate-fade-in">
-                <BingoBoardCard board={board} />
+                <BingoBoardCard board={board} rank={index + 1} />
               </div>
             ))}
           </div>

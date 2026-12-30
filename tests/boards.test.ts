@@ -121,3 +121,41 @@ test("source retirement removes public access to tables, the view and legacy RPC
     assert.deepEqual(access, { read: false, write: false, view: false, rpc: false });
   }
 });
+
+test("signed-in owners can resume, list and edit only their own open boards", async () => {
+  const [alice, bob] = await sql<{ id: string }>`
+    INSERT INTO bingo.users (name,email) VALUES ('Alice','alice@example.org'), ('Bob','bob@example.org') RETURNING id`;
+  const open = Date.UTC(2026, 11, 30);
+  const closed = Date.UTC(2027, 0, 21);
+  const start = { action: "start" };
+  const mine = { action: "mine" };
+  for (const action of [start, mine]) {
+    assert.equal((await boards(sql, { ...action, userId: alice.id }, open)).status, 403);
+  }
+  assert.equal((await boards(sql, start, closed, alice.id)).status, 403);
+  const result = await boards(sql, start, open, alice.id);
+  assert.ok(result.body && typeof result.body === "object" && "id" in result.body);
+  const { id } = result.body;
+  const board = await getBoard(id);
+  assert.equal(board.editable, false);
+  assert.equal(board.predictions.length, 25);
+  const change = { action: "prediction", id, predictionId: board.predictions[0].id, text: "From the UI" };
+  assert.equal((await boards(sql, change, open)).status, 403);
+  assert.equal((await boards(sql, change, open, bob.id)).status, 403);
+  assert.equal((await boards(sql, change, closed, alice.id)).status, 403);
+  assert.equal((await boards(sql, change, open, alice.id)).status, 200);
+  assert.deepEqual(await boards(sql, start, open, alice.id), result);
+  assert.equal((await getBoard(id)).predictions[0].text, change.text);
+  const [old] = await sql<{ id: string }>`
+    INSERT INTO bingo.boards (name, year, user_id) VALUES ('Prior', 2026, ${alice.id}) RETURNING id`;
+  const [prior] = await sql<{ id: string }>`
+    INSERT INTO bingo.predictions (board_id, position, text, half_credit)
+    VALUES (${old.id}, 0, 'Previously graded', true) RETURNING id`;
+  assert.equal((await boards(sql, { ...change, id: old.id, predictionId: prior.id }, open, alice.id)).status, 403);
+  assert.equal((await boards(sql, { ...change, predictionId: prior.id }, open, alice.id)).status, 403);
+  assert.deepEqual((await boards(sql, mine, open, alice.id)).body, [
+    { id, name: "Alice", year: 2027, score: 0 },
+    { id: old.id, name: "Prior", year: 2026, score: 0.5 },
+  ]);
+  assert.deepEqual((await boards(sql, mine, open, bob.id)).body, []);
+});

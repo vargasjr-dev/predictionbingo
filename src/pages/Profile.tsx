@@ -1,3 +1,6 @@
+import { useMyBoards } from "@/hooks/use-my-boards";
+import { currentSeason, isOpen } from "@/lib/season";
+import { StartBoard } from "@/components/StartBoard";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -153,6 +156,33 @@ function Services({ userId }: { userId: string }) {
   );
 }
 
+function MyBoards() {
+  const { data, isPending, isError, refetch } = useMyBoards();
+  const season = currentSeason();
+  return (
+    <section className="mt-8">
+      <h2 className="mb-4 text-xl font-semibold">My boards</h2>
+      {isPending ? <p role="status">Loading boards…</p> : isError ?
+        <Button variant="outline" onClick={() => refetch()}>Retry loading boards</Button> : <>
+        {isOpen(season) && !data.some(b => b.year === season) && <StartBoard year={season} />}
+        {!data.length && !isOpen(season) && <p>No boards yet. Submissions reopen December 26.</p>}
+        {data.length > 0 && <div className="mt-3 divide-y rounded-2xl border bg-card">
+          {data.map(board => (
+            <div key={board.id} className="flex items-center gap-3 px-4">
+              <Link to={`/board/${board.id}`} className="flex flex-1 min-w-0 items-center gap-3 py-4 hover:text-primary">
+                <strong>{board.year}</strong>
+                <span className="truncate text-sm text-muted-foreground">{board.name}</span>
+                <span className="ml-auto shrink-0 font-mono text-sm">{board.score}/25</span>
+              </Link>
+              {isOpen(board.year) && <Button size="sm" asChild><Link to={`/board/${board.id}/edit`}>Edit</Link></Button>}
+            </div>
+          ))}
+        </div>}
+      </>}
+    </section>
+  );
+}
+
 export default function Profile() {
   const { data: account, isPending, isError, refetch } = useAccount();
   return (
@@ -175,6 +205,7 @@ export default function Profile() {
                 <p className="text-sm text-muted-foreground">{account.email}</p>
               </div>
             </header>
+            <MyBoards />
             <Services key={account.userId} userId={account.userId} />
           </>}
       </div>

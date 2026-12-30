@@ -2,7 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Sql } from "./sql.js";
 import type { BingoBoard } from "../src/types/bingo.js";
 import { z } from "zod";
-import { isOpen } from "../src/lib/season.js";
+import { currentSeason, isOpen } from "../src/lib/season.js";
 
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -27,18 +27,20 @@ const password = z.string().min(8).max(256);
 const year = z.number().int().min(2026).max(9999);
 const session = { id: uuid, token: z.string().regex(/^[a-f0-9]{64}$/) };
 const request = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("mine") }),
+  z.object({ action: z.literal("start") }),
   z.object({ action: z.literal("list"), year }),
   z.object({ action: z.literal("get"), id: uuid }),
   z.object({ action: z.literal("create"), year, name, email, password }),
   z.object({ action: z.literal("unlock"), id: uuid, password }),
-  z.object({ action: z.literal("prediction"), ...session, predictionId: uuid, text: z.string().max(5000) }),
+  z.object({ action: z.literal("prediction"), id: uuid, token: session.token.optional(), predictionId: uuid, text: z.string().max(5000) }),
   z.object({ action: z.literal("settings"), ...session, name: name.optional(), email, newPassword: password.optional() }),
 ]);
 
 const denied = { status: 403, body: { error: "Board locked or credentials invalid" } };
 const ok = <T>(body: T) => ({ status: 200, body });
 
-export async function boards(sql: Sql, input: unknown, now = Date.now()) {
+export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?: string) {
   const parsed = request.safeParse(input);
   if (!parsed.success) return { status: 400, body: { error: "Invalid request" } };
   const data = parsed.data;
@@ -48,6 +50,33 @@ export async function boards(sql: Sql, input: unknown, now = Date.now()) {
   if (data.action === "get") {
     const [board] = await sql<BingoBoard | undefined>`SELECT * FROM bingo.public_boards WHERE id = ${data.id}`;
     return ok(board ?? null);
+  }
+
+  if (data.action === "mine") {
+    if (!userId) return denied;
+    return ok(await sql<{ id: string; name: string; year: number; score: number }>`
+      SELECT b.id, b.name, b.year,
+        sum(CASE WHEN p.is_correct THEN 1 WHEN p.half_credit THEN 0.5 ELSE 0 END)::float8 AS score
+      FROM bingo.boards b LEFT JOIN bingo.predictions p ON p.board_id = b.id
+      WHERE b.user_id = ${userId}
+      GROUP BY b.id ORDER BY b.year DESC, b.created_at DESC`);
+  }
+  if (data.action === "start") {
+    const season = currentSeason(now);
+    if (!userId || season < 2027 || !isOpen(season, now)) return denied;
+    const [board] = await sql<{ id: string }>`
+      WITH owned AS (
+        INSERT INTO bingo.boards (name, user_id, year)
+        SELECT name, id, ${season} FROM bingo.users WHERE id = ${userId}
+        ON CONFLICT (user_id, year) WHERE year >= 2027
+        DO UPDATE SET updated_at = now() RETURNING id
+      ), cells AS (
+        INSERT INTO bingo.predictions (board_id, position)
+        SELECT id, i FROM owned CROSS JOIN generate_series(0, 24) i
+        ON CONFLICT (board_id, position) DO NOTHING
+      )
+      SELECT id FROM owned`;
+    return board ? ok(board) : denied;
   }
 
   if (data.action === "create") {
@@ -89,13 +118,10 @@ export async function boards(sql: Sql, input: unknown, now = Date.now()) {
     return owner ? ok({ token, email: owner.email }) : denied;
   }
 
-  const sessionHash = digest(data.token);
-  const [board] = await sql<{ year: number }>`
-    SELECT year FROM bingo.boards WHERE id = ${data.id}
-    AND session_hash = ${sessionHash} AND session_expires > now()`;
-  if (!board || !isOpen(board.year, now)) return denied;
-
   if (data.action === "prediction") {
+    const season = currentSeason(now);
+    if (!isOpen(season, now) || (!userId && !data.token)) return denied;
+    const sessionHash = data.token ? digest(data.token) : null;
     const [saved] = await sql<{ id: string }>`
       UPDATE bingo.predictions p SET text = ${data.text}, updated_at = now(),
         is_correct = p.text = ${data.text} AND p.is_correct,
@@ -103,10 +129,18 @@ export async function boards(sql: Sql, input: unknown, now = Date.now()) {
         rationale = CASE WHEN p.text = ${data.text} THEN p.rationale END,
         source_url = CASE WHEN p.text = ${data.text} THEN p.source_url END
       FROM bingo.boards b WHERE p.id = ${data.predictionId} AND p.board_id = b.id
-      AND b.id = ${data.id} AND b.session_hash = ${sessionHash} AND b.session_expires > now()
+      AND b.id = ${data.id} AND b.year = ${season}
+      AND (b.user_id = ${userId ?? null}
+        OR (b.session_hash = ${sessionHash} AND b.session_expires > now()))
       RETURNING p.id`;
     return saved ? ok(true) : denied;
   }
+
+  const sessionHash = digest(data.token);
+  const [board] = await sql<{ year: number }>`
+    SELECT year FROM bingo.boards WHERE id = ${data.id}
+    AND session_hash = ${sessionHash} AND session_expires > now()`;
+  if (!board || !isOpen(board.year, now)) return denied;
 
   const hash = data.newPassword ? await hashPassword(data.newPassword) : null;
   const token = hash ? randomBytes(32).toString("hex") : data.token;

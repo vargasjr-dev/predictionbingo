@@ -4,10 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { post, useAccount } from "@/hooks/use-account";
 
-export function LoginForm() {
+export function LoginForm({ initialRegister = false, onSuccess }: { initialRegister?: boolean; onSuccess?: () => void }) {
   const id = useId();
   const { refetch } = useAccount();
-  const [register, setRegister] = useState(false);
+  const [register, setRegister] = useState(initialRegister);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,6 +24,7 @@ export function LoginForm() {
       }
       const { data } = await refetch();
       if (!data) setError("Could not confirm your session. Please try again.");
+      else onSuccess?.();
     } catch {
       setError("Unable to connect. Try again.");
     } finally {

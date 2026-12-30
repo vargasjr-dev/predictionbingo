@@ -36,6 +36,8 @@ GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_veri
 GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;
 ```
 
+Signed-in players can find linked boards and scores under **Profile → My boards**. During the submission window, the home page and profile open the same board as the service API for that account and season. The server checks ownership from the Better Auth session on each save. Anonymous password boards stay separate. Closed boards offer a PNG and Twitter link, with native file sharing on supported devices.
+
 Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits run from December 26 of the prior year through January 20 inclusive, in UTC.
 
 ## Service accounts
@@ -133,4 +135,4 @@ The old Supabase project can still expose emails and reusable password hashes un
 
 Import `vargasjr-dev/predictionbingo` from the repository root with Node.js 24. Set the server variable separately for Preview and Production, using an isolated database for previews. The static build needs no credentials and cannot verify database connectivity. The Vercel configuration installs from the npm lockfile and leaves API requests outside the SPA rewrite.
 
-In a protected preview, refresh `/`, `/rules`, `/board/<id>` and `/board/<id>/edit`. Verify a known board and all 25 cells, inspect public responses for private fields, and confirm imported boards are read-only. Configure Vercel rate limits for public board creation before launch. After verifying the production database and deployment, attach `bingo.vargasjr.dev` in Vercel Domains, set the DNS record Vercel supplies, and check HTTPS and shared links.
+In a protected preview, refresh `/`, `/rules`, `/board/<id>` and `/board/<id>/edit`. Verify a known board and all 25 cells, inspect public responses for private fields, and confirm closed seasons are read-only. Configure Vercel rate limits for public board creation before launch. After verifying the production database and deployment, attach `bingo.vargasjr.dev` in Vercel Domains, set the DNS record Vercel supplies, and check HTTPS and shared links.

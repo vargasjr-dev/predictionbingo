@@ -1,10 +1,14 @@
+import { useAccount } from "@/hooks/use-account";
+import { useMyBoards } from "@/hooks/use-my-boards";
+import { BoardInvitation } from "@/components/BoardInvitation";
+import { ShareBoard } from "@/components/ShareBoard";
 import { isOpen } from "@/lib/season.js";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BingoBoard } from "@/types/bingo";
-import { getBoardById, verifyPassword, getCorrectCount } from "@/lib/bingo-storage";
+import { getBoardById, getSession, verifyPassword, getCorrectCount } from "@/lib/bingo-storage";
 import { CreateBoardDialog } from "@/components/CreateBoardDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Lock, Unlock, Eye, Edit, ArrowLeft, Grid3X3 } from "lucide-react";
@@ -13,6 +17,9 @@ import { BingoGrid } from "@/components/BingoGrid";
 const BoardView = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const account = useAccount();
+  const mine = useMyBoards();
+  const owner = mine.data?.some(b => b.id === id);
   const { toast } = useToast();
 
   const [board, setBoard] = useState<BingoBoard | null>(null);
@@ -22,14 +29,17 @@ const BoardView = () => {
   const [showUnlockForm, setShowUnlockForm] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const loadBoard = async () => {
       if (!id) return;
       setIsLoading(true);
       const loadedBoard = await getBoardById(id);
+      if (cancelled) return;
       setBoard(loadedBoard);
       setIsLoading(false);
     };
     loadBoard();
+    return () => { cancelled = true; };
   }, [id]);
 
   if (isLoading) {
@@ -112,6 +122,12 @@ const BoardView = () => {
               <span className="font-mono font-bold">{correctCount}/25 correct</span>
             </div>
           </div>
+          <div className="mt-4 flex justify-center">
+            {isOpen(board.year) && owner && (
+              <Button onClick={() => navigate(`/board/${board.id}/edit`)}><Edit />Edit this board</Button>
+            )}
+            {!isOpen(board.year) && <ShareBoard board={board} />}
+          </div>
         </header>
 
         {/* Bingo Grid */}
@@ -122,8 +138,12 @@ const BoardView = () => {
         {/* Action Buttons */}
         <div className="max-w-xl mx-auto space-y-4 animate-fade-in" style={{ animationDelay: '0.2s' }}>
           {/* Unlock/Edit Section */}
-          {!isOpen(board.year) || !board.editable ? (
-            <p className="text-center text-muted-foreground">This board is read-only.</p>
+          {owner && isOpen(board.year) ? null : !isOpen(board.year) || !board.editable ? (
+            <p className="text-center text-muted-foreground">
+              {isOpen(board.year) && account.data === null
+                ? "Is this your board? Log in to edit your predictions."
+                : "This board is read-only."}
+            </p>
           ) : showUnlockForm ? (
             <div className="flex items-center gap-3 p-4 bg-card border border-border rounded-lg">
               <Lock className="w-5 h-5 text-muted-foreground flex-shrink-0" />
@@ -163,11 +183,14 @@ const BoardView = () => {
                 Edit this board
               </Button>
               
-              <CreateBoardDialog year={board.year} onCreated={handleBoardCreated} />
+              {account.data === null && <CreateBoardDialog year={board.year} onCreated={handleBoardCreated} />}
             </div>
           )}
         </div>
       </div>
+
+      {account.isSuccess && account.data === null && !getSession(board.id) && !showUnlockForm &&
+        <BoardInvitation key={board.id} />}
 
       {/* Footer */}
       <footer className="relative border-t border-border/50 py-6 mt-12">
