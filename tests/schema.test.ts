@@ -22,7 +22,7 @@ test("push initializes only bingo, upgrades boards and preserves admin grants on
     CREATE OR REPLACE VIEW bingo.public_boards AS
       SELECT id, name, year, created_at, updated_at, false AS editable, NULL::json AS predictions
       FROM bingo.boards;
-    ALTER TABLE bingo.predictions DROP COLUMN half_credit, DROP COLUMN rationale, DROP COLUMN source_url;
+    ALTER TABLE bingo.predictions DROP COLUMN notes, DROP COLUMN half_credit, DROP COLUMN rationale, DROP COLUMN source_url;
     INSERT INTO bingo.predictions (board_id, position, is_correct) SELECT id, 0, true FROM bingo.boards;
     ALTER TABLE bingo.boards DROP COLUMN user_id;
     DROP TABLE bingo.service_accounts, bingo.sessions, bingo.accounts, bingo.verifications, bingo.users;
@@ -33,8 +33,8 @@ test("push initializes only bingo, upgrades boards and preserves admin grants on
     UPDATE bingo.boards SET user_id = (SELECT id FROM bingo.users);
   `);
   assert.equal(await pushDatabase(db), 0);
-  assert.deepEqual((await pg.query("SELECT predictions->0->'score' AS score FROM bingo.public_boards")).rows,
-    [{ score: 1 }]);
+  assert.deepEqual((await pg.query("SELECT predictions->0->'score' AS score, predictions->0->>'notes' AS notes FROM bingo.public_boards")).rows,
+    [{ score: 1, notes: null }]);
   assert.deepEqual((await pg.query(`
     SELECT b.name, u.is_admin FROM bingo.boards b JOIN bingo.users u ON u.id = b.user_id
   `)).rows, [{ name: "Player", is_admin: true }]);

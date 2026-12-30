@@ -39,8 +39,8 @@ export async function verifyPassword(board: BingoBoard, password: string) {
   return result;
 }
 
-export function updatePrediction(id: string, predictionId: string, text: string) {
-  return request<boolean>({ action: "prediction", id, token: getSession(id)?.token, predictionId, text });
+export function updatePrediction(id: string, predictionId: string, text: string, notes?: string | null) {
+  return request<boolean>({ action: "prediction", id, token: getSession(id)?.token, predictionId, text, notes });
 }
 
 export async function updateBoardDetails(

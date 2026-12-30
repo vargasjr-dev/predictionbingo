@@ -3,6 +3,7 @@ export interface BingoPrediction {
   board_id: string;
   position: number;
   text: string;
+  notes?: string | null;
   is_correct: boolean;
   score: 0 | 0.5 | 1;
   rationale: string | null;
