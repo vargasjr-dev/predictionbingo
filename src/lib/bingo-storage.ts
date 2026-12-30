@@ -1,4 +1,4 @@
-import { BingoBoard, BingoBoardFormData, BingoPrediction } from "@/types/bingo";
+import { BingoBoard, BingoBoardFormData } from "@/types/bingo";
 
 type Session = { token: string; email: string | null };
 // Keep the current edit session out of browser history and persistent storage.
@@ -52,5 +52,4 @@ export async function updateBoardDetails(
   return !!result;
 }
 
-export const getCorrectCount = (predictions: BingoPrediction[]) =>
-  predictions.reduce((sum, p) => sum + (p.score ?? Number(p.is_correct)), 0);
+export { getCorrectCount } from "./board-share";

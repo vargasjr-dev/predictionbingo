@@ -1,0 +1,52 @@
+import sharp from "sharp";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cardHtml, cardPng } from "../server/board-card.js";
+import { twitterIntent } from "../src/lib/board-share.js";
+import type { BingoBoard } from "../src/types/bingo.js";
+
+const id = "12345678-1234-4123-9123-123456789012";
+const board: BingoBoard = {
+  id, year: 2026, editable: false, created_at: "", updated_at: "", name: 'Vargas <script>"&',
+  predictions: Array.from({ length: 25 }, (_, position) => ({
+    id: String(position), board_id: id, position, text: "Prediction " + (position + 1),
+    is_correct: position < 10, score: position < 10 ? 1 : position === 10 ? 0.5 : 0,
+    rationale: "Evidence", sourceUrl: null,
+  })),
+};
+const origin = "https://bingo.vargasjr.dev";
+
+test("Twitter draft rounds down and includes one public board link", () => {
+  const link = origin + "/board/" + id;
+  const intent = new URL(twitterIntent(board, link));
+  assert.equal(intent.origin + intent.pathname, "https://twitter.com/intent/tweet");
+  assert.equal(intent.searchParams.get("text"), "Got 10/25 predictions right on my 2026 prediction bingo board! Check it out here:");
+  assert.deepEqual(intent.searchParams.getAll("url"), [link]);
+});
+
+test("board cards escape names and preserve the fractional score", () => {
+  const html = cardHtml(board, origin);
+  assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
+  assert.ok(html.includes(`name="twitter:image" content="${origin}/api/boards?id=${id}&amp;image=1"`));
+  assert.ok(html.includes("10.5/25"));
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("Evidence"));
+});
+
+test("the board image is a landscape PNG for the Twitter card", async () => {
+  const png = await cardPng(board);
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), 1600);
+  assert.equal(png.readUInt32BE(20), 800);
+  assert.ok(png.length < 5_000_000);
+
+  // Sample inside each tile away from its border, label and grade symbol.
+  const pixels = await sharp(png).removeAlpha().raw().toBuffer();
+  for (const { position, score } of board.predictions!) {
+    const x = 51 + (position % 5) * 312;
+    const y = 118 + Math.floor(position / 5) * 137;
+    const offset = (y * 1600 + x) * 3;
+    const expected = score === 1 ? "16444a" : score === 0.5 ? "f3cf48" : "802535";
+    assert.equal(pixels.subarray(offset, offset + 3).toString("hex"), expected, `cell ${position + 1}`);
+  }
+});
