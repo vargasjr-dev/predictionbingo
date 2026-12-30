@@ -2,7 +2,7 @@ import sharp from "sharp";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardHtml, cardPng } from "../server/board-card.js";
-import { twitterIntent } from "../src/lib/board-share.js";
+import { tweetText, twitterIntent } from "../src/lib/board-share.js";
 import type { BingoBoard } from "../src/types/bingo.js";
 
 const id = "12345678-1234-4123-9123-123456789012";
@@ -20,6 +20,7 @@ test("Twitter draft rounds down and includes one public board link", () => {
   const link = origin + "/board/" + id;
   const intent = new URL(twitterIntent(board, link));
   assert.equal(intent.origin + intent.pathname, "https://twitter.com/intent/tweet");
+  assert.equal(intent.searchParams.get("text"), tweetText(board));
   assert.equal(intent.searchParams.get("text"), "Got 10/25 predictions right on my 2026 prediction bingo board! Check it out here:");
   assert.deepEqual(intent.searchParams.getAll("url"), [link]);
 });
