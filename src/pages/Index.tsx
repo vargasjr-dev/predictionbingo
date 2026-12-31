@@ -1,7 +1,8 @@
+import { useSeason } from "@/hooks/use-season";
 import { useAccount } from "@/hooks/use-account";
 import { useMyBoards } from "@/hooks/use-my-boards";
 import { StartBoard } from "@/components/StartBoard";
-import { currentSeason, isOpen } from "@/lib/season.js";
+import { currentSeason } from "@/lib/season.js";
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { YearTabs } from "@/components/YearTabs";
@@ -13,6 +14,7 @@ import { Sparkles, Grid3X3, Users, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const Index = () => {
+  const { isOpen, label, data: dates, isError: datesError } = useSeason();
   const [selectedYear, setSelectedYear] = useState(currentSeason);
   const [boards, setBoards] = useState<BingoBoard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -91,7 +93,7 @@ const Index = () => {
             </div>
             <span className="hidden sm:inline text-muted-foreground/50">•</span>
             <span className="text-sm text-muted-foreground/80">
-              Boards lock January 20th, {selectedYear}
+              {dates ? label(selectedYear) : datesError ? "Lock date unavailable" : "Loading lock date…"}
             </span>
           </div>
           {isOpen(selectedYear) && (account ? ownBoard ?

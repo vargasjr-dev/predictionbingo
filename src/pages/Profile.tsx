@@ -1,5 +1,6 @@
+import { useSeason } from "@/hooks/use-season";
 import { useMyBoards } from "@/hooks/use-my-boards";
-import { currentSeason, isOpen } from "@/lib/season";
+import { currentSeason } from "@/lib/season";
 import { StartBoard } from "@/components/StartBoard";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -157,6 +158,7 @@ function Services({ userId }: { userId: string }) {
 }
 
 function MyBoards() {
+  const { isOpen } = useSeason();
   const { data, isPending, isError, refetch } = useMyBoards();
   const season = currentSeason();
   return (

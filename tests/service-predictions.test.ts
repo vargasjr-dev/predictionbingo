@@ -26,7 +26,7 @@ test("prediction writes use the linked owner, open season and a stable 25-cell g
   const otherKey = await key(alice.id);
   const admin = await key(bob.id);
   const start = Date.UTC(2026, 11, 26);
-  const end = Date.UTC(2027, 0, 21);
+  const end = Date.UTC(2027, 0, 12);
   const call = (overrides: Partial<ServiceRequest> = {}, now = start) => serviceBoards(sql, "prediction",
     { method: "PUT", headers, query: { position: "0" }, body: { text: " First " }, ...overrides }, now);
   const clear = { method: "DELETE", body: undefined };
@@ -71,6 +71,9 @@ test("prediction writes use the linked owner, open season and a stable 25-cell g
   await sql`UPDATE bingo.predictions SET notes = 'Source', rationale = 'Incorrect' WHERE id = ${before[0].id}`;
   assert.deepEqual((await call(clear)).body, { ...first.body, text: "" });
   assert.deepEqual(await cells(), [{ id: before[0].id, text: "" }, ...before.slice(1)]);
+  await sql`INSERT INTO bingo.season_locks VALUES (2027, '2027-01-14')`;
+  assert.equal((await call({}, end)).status, 200);
+  assert.equal((await call(clear, Date.UTC(2027, 0, 15))).status, 403);
   assert.equal((await call({}, Date.UTC(2027, 11, 26))).status, 200);
   assert.deepEqual(await sql`SELECT year FROM bingo.boards WHERE user_id = ${alice.id} ORDER BY year`,
     [{ year: 2026 }, { year: 2027 }, { year: 2028 }]);

@@ -1,7 +1,8 @@
 import type { Sql } from "./sql.js";
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
-import { isOpen } from "../src/lib/season.js";
+import { readLockDates, saveLockDate } from "./lock-dates.js";
+import { isOpen, type LockDates } from "../src/lib/season.js";
 
 const uuid = z.string().uuid().transform(value => value.toLowerCase());
 const date = z.string().datetime({ offset: true });
@@ -28,7 +29,7 @@ type RestoredBoard = {
   created_at: string; updated_at: string; cells: Cell[];
 };
 
-export function parseRecovery(csv: unknown) {
+export function parseRecovery(csv: unknown, dates: LockDates = {}) {
   if (typeof csv !== "string" || Buffer.byteLength(csv) > 1024 * 1024 || csv.includes("\0")) {
     throw new InvalidCsv("Choose a CSV up to 1 MiB.");
   }
@@ -54,7 +55,7 @@ export function parseRecovery(csv: unknown) {
     const parsed = rowSchema.safeParse(record);
     if (!parsed.success) throw new InvalidCsv(`Invalid ${parsed.error.issues[0].path[0]} in record ${index + 1}.`);
     const { board_id, name, email, year, board_created_at, board_updated_at, prediction_id, ...cell } = parsed.data;
-    if (!isOpen(year, Date.parse(board_created_at))) {
+    if (!isOpen(year, Date.parse(board_created_at), dates)) {
       throw new InvalidCsv(`Record ${index + 1} is outside the submission window.`);
     }
     const details = { id: board_id, name, email: email || null, year, created_at: board_created_at, updated_at: board_updated_at };
@@ -76,16 +77,17 @@ export function parseRecovery(csv: unknown) {
 
 const denied = { status: 403, body: { error: "Administrator access required." } };
 
-export async function recover(sql: Sql, userId: string | null | undefined, input?: { action?: unknown; csv?: unknown } | null) {
+export async function recover(sql: Sql, userId: string | null | undefined, input?: { action?: unknown; csv?: unknown; year?: unknown; lockDate?: unknown } | null) {
   if (!userId) return { status: 401, body: { error: "Please sign in." } };
   const [admin] = await sql<{ id: string }>`SELECT id FROM bingo.users WHERE is_admin AND id = ${userId}`;
   if (input?.action === "status") return { status: 200, body: { userId, isAdmin: !!admin } };
   if (!admin) return denied;
+  if (input?.action === "setLockDate") return saveLockDate(sql, userId, input);
   if (input?.action !== "preview" && input?.action !== "import") return { status: 400, body: { error: "Invalid action." } };
 
   let boards;
   try {
-    boards = parseRecovery(input.csv);
+    boards = parseRecovery(input.csv, await readLockDates(sql));
   } catch (error) {
     if (!(error instanceof InvalidCsv)) throw error;
     return { status: 400, body: { error: error.message } };

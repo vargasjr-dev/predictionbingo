@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, foreignKey, index, integer, json, pgSchema, text, timestamp, unique, uniqueIndex, uuid,
+  boolean, check, date, foreignKey, index, integer, json, pgSchema, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 export const bingo = pgSchema("bingo");
@@ -9,6 +9,11 @@ const common = () => ({
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: time("created_at").notNull().defaultNow(),
   updatedAt: time("updated_at").notNull().defaultNow(),
+});
+
+export const seasonLocks = bingo.table("season_locks", {
+  year: integer("year").primaryKey(),
+  lockDate: date("lock_date").notNull(),
 });
 
 export const loginFields = () => ({

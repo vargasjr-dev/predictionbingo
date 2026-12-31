@@ -3,7 +3,7 @@
   "info": {
     "title": "Prediction Bingo Service API",
     "version": "1.0.0",
-    "description": "Use a service key from Profile. Reads and writes are scoped to the key owner's linked boards. Predictions are publicly visible. The submission window runs from December 26 of the preceding year through January 20 inclusive, in UTC."
+    "description": "Use a service key from Profile. Reads and writes are scoped to the key owner's linked boards. Predictions are publicly visible. The submission window runs from December 26 of the preceding year through the last editable day set for that season, inclusive in UTC. The 2027 default is January 11."
   },
   "servers": [{ "url": "https://bingo.vargasjr.dev" }],
   "security": [{ "serviceKey": [] }],

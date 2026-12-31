@@ -1,3 +1,4 @@
+import { useSeason } from "@/hooks/use-season";
 import { currentSeason } from "@/lib/season.js";
 import { cn } from "@/lib/utils";
 import {
@@ -16,12 +17,13 @@ const CURRENT_YEAR = currentSeason();
 const YEARS = Array.from({ length: CURRENT_YEAR - 2026 + 11 }, (_, i) => 2026 + i);
 
 export function YearTabs({ selectedYear, onYearChange }: YearTabsProps) {
+  const { label, data } = useSeason();
   const getTooltipContent = (year: number, isDisabled: boolean, isActive: boolean) => {
     if (isDisabled) {
       return `Creating boards will become available on December 26th, ${year - 1}`;
     }
-    if (isActive) {
-      return `Creating and updating boards will lock on January 20th, ${year}`;
+    if (isActive && data) {
+      return label(year);
     }
     return null;
   };

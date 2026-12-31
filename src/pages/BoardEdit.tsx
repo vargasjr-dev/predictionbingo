@@ -1,6 +1,8 @@
+import { ShareBoard } from "@/components/ShareBoard";
+import { useSeason } from "@/hooks/use-season";
 import { useMyBoards } from "@/hooks/use-my-boards";
 import { useAccount } from "@/hooks/use-account";
-import { isOpen } from "@/lib/season.js";
+
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -9,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { getBoardById, updatePrediction, verifyPassword, getSession, updateBoardDetails } from "@/lib/bingo-storage";
 import { BingoBoard, BingoPrediction } from "@/types/bingo";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2, NotebookPen, Share2 } from "lucide-react";
+import { ArrowLeft, Grid3X3, Sparkles, Lock, Settings, ChevronDown, ChevronUp, Loader2, NotebookPen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CelebrationModal } from "@/components/CelebrationModal";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -22,6 +24,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 const BoardEdit = () => {
+  const { isOpen, isPending: loadingDates, isError: datesError } = useSeason();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const account = useAccount();
@@ -264,6 +267,8 @@ const BoardEdit = () => {
     );
   }
 
+  if (loadingDates) return <p className="p-12">Loading lock date…</p>;
+  if (datesError) return <p role="alert" className="p-12">Couldn’t load the lock date. Refresh to try again.</p>;
   if ((!owner && !board.editable) || !isOpen(board.year)) {
     return <div className="p-12 text-center">This board is read-only. <Button onClick={() => navigate(`/board/${board.id}`)}>View board</Button></div>;
   }
@@ -359,23 +364,8 @@ const BoardEdit = () => {
           </div>
           
           <div className="flex items-center gap-2 sm:gap-4">
-            {filledCount === 25 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  const shareUrl = `${window.location.origin}/board/${board.id}`;
-                  await navigator.clipboard.writeText(shareUrl);
-                  toast({
-                    title: "Link copied!",
-                    description: "Share it with your friends!",
-                  });
-                }}
-                className="gap-2"
-              >
-                <Share2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Share</span>
-              </Button>
+            {filledCount === 25 && savingCells.size === 0 && (
+              <ShareBoard board={{ ...board, predictions }} />
             )}
             {isAuthenticated && <Button
               variant="outline"

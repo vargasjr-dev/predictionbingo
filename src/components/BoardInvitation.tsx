@@ -1,12 +1,14 @@
+import { useSeason } from "@/hooks/use-season";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { LoginForm } from "@/components/LoginForm";
-import { currentSeason, isOpen } from "@/lib/season";
+import { currentSeason } from "@/lib/season";
 
 export function BoardInvitation() {
+  const { isOpen } = useSeason();
   const [visible, setVisible] = useState(false);
   const navigate = useNavigate();
   const season = currentSeason();

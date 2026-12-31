@@ -25,7 +25,7 @@ before(async () => {
   await db.exec(`
     CREATE ROLE bingo_app;
     GRANT USAGE ON SCHEMA bingo TO bingo_app;
-    GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions TO bingo_app;
+    GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions, bingo.season_locks TO bingo_app;
     GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_verified, image, created_at, updated_at),
       UPDATE (name, email, email_verified, image, updated_at) ON bingo.users TO bingo_app;
     GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;

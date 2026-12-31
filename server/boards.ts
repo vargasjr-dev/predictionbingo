@@ -3,6 +3,7 @@ import type { Sql } from "./sql.js";
 import type { BingoBoard } from "../src/types/bingo.js";
 import { predictionNotes } from "./prediction-notes.js";
 import { z } from "zod";
+import { readLockDates } from "./lock-dates.js";
 import { currentSeason, isOpen } from "../src/lib/season.js";
 
 
@@ -28,6 +29,7 @@ const password = z.string().min(8).max(256);
 const year = z.number().int().min(2026).max(9999);
 const session = { id: uuid, token: z.string().regex(/^[a-f0-9]{64}$/) };
 const request = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("lockDates") }),
   z.object({ action: z.literal("mine") }),
   z.object({ action: z.literal("start") }),
   z.object({ action: z.literal("list"), year }),
@@ -62,9 +64,11 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
       WHERE b.user_id = ${userId}
       GROUP BY b.id ORDER BY b.year DESC, b.created_at DESC`);
   }
+  const dates = await readLockDates(sql);
+  if (data.action === "lockDates") return ok(dates);
   if (data.action === "start") {
     const season = currentSeason(now);
-    if (!userId || season < 2027 || !isOpen(season, now)) return denied;
+    if (!userId || season < 2027 || !isOpen(season, now, dates)) return denied;
     const [board] = await sql<{ id: string }>`
       WITH owned AS (
         INSERT INTO bingo.boards (name, user_id, year)
@@ -81,7 +85,7 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
   }
 
   if (data.action === "create") {
-    if (!isOpen(data.year, now)) return denied;
+    if (!isOpen(data.year, now, dates)) return denied;
     const token = randomBytes(32).toString("hex");
     const hash = await hashPassword(data.password);
     const [board] = await sql<{ id: string }>`
@@ -106,7 +110,7 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
       WHERE id = ${data.id} AND password_hash IS NOT NULL
         AND (attempts_until IS NULL OR attempts_until <= now() OR attempts < 10)
       RETURNING year, password_hash`;
-    if (!board || !isOpen(board.year, now)) return denied;
+    if (!board || !isOpen(board.year, now, dates)) return denied;
     const [, salt, expected] = board.password_hash.split(":");
     const key = await passwordKey(data.password, salt);
     if (!timingSafeEqual(key, Buffer.from(expected, "hex"))) return denied;
@@ -121,7 +125,7 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
 
   if (data.action === "prediction") {
     const season = currentSeason(now);
-    if (!isOpen(season, now) || (!userId && !data.token)) return denied;
+    if (!isOpen(season, now, dates) || (!userId && !data.token)) return denied;
     const sessionHash = data.token ? digest(data.token) : null;
     const [saved] = await sql<{ id: string }>`
       UPDATE bingo.predictions p SET text = ${data.text}, updated_at = now(),
@@ -144,7 +148,7 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
   const [board] = await sql<{ year: number }>`
     SELECT year FROM bingo.boards WHERE id = ${data.id}
     AND session_hash = ${sessionHash} AND session_expires > now()`;
-  if (!board || !isOpen(board.year, now)) return denied;
+  if (!board || !isOpen(board.year, now, dates)) return denied;
 
   const hash = data.newPassword ? await hashPassword(data.newPassword) : null;
   const token = hash ? randomBytes(32).toString("hex") : data.token;
