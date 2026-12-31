@@ -128,7 +128,7 @@ const BoardView = () => {
             {isOpen(board.year) && owner && (
               <Button onClick={() => navigate(`/board/${board.id}/edit`)}><Edit />Edit this board</Button>
             )}
-            {(!isOpen(board.year) || filledCount === 25) && <ShareBoard board={board} />}
+            {owner && (!isOpen(board.year) || filledCount === 25) && <ShareBoard board={board} />}
           </div>
         </header>
 
