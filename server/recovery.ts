@@ -1,3 +1,5 @@
+import { userBoards } from "./user-boards.js";
+import type { DirectoryUser } from "../src/types/bingo.js";
 import type { Sql } from "./sql.js";
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
@@ -77,11 +79,26 @@ export function parseRecovery(csv: unknown, dates: LockDates = {}) {
 
 const denied = { status: 403, body: { error: "Administrator access required." } };
 
-export async function recover(sql: Sql, userId: string | null | undefined, input?: { action?: unknown; csv?: unknown; year?: unknown; lockDate?: unknown } | null) {
+export async function recover(sql: Sql, userId: string | null | undefined, input?: { action?: unknown; id?: unknown; csv?: unknown; year?: unknown; lockDate?: unknown } | null) {
   if (!userId) return { status: 401, body: { error: "Please sign in." } };
   const [admin] = await sql<{ id: string }>`SELECT id FROM bingo.users WHERE is_admin AND id = ${userId}`;
   if (input?.action === "status") return { status: 200, body: { userId, isAdmin: !!admin } };
   if (!admin) return denied;
+  if (input?.action === "users") {
+    const users = await sql<DirectoryUser & { boardCount: number }>`
+      SELECT u.id, u.name, coalesce(u.email, u.import_email) AS email, count(b.id)::int AS "boardCount"
+      FROM bingo.users u LEFT JOIN bingo.boards b ON b.user_id = u.id
+      GROUP BY u.id ORDER BY lower(u.name), u.id`;
+    return { status: 200, body: { users } };
+  }
+  if (input?.action === "userBoards") {
+    const id = uuid.safeParse(input.id);
+    if (!id.success) return { status: 400, body: { error: "Invalid user ID." } };
+    const [user] = await sql<DirectoryUser>`
+      SELECT id, name, coalesce(email, import_email) AS email FROM bingo.users WHERE id = ${id.data}`;
+    if (!user) return { status: 404, body: { error: "User not found." } };
+    return { status: 200, body: { user, boards: await userBoards(sql, user.id) } };
+  }
   if (input?.action === "setLockDate") return saveLockDate(sql, userId, input);
   if (input?.action !== "preview" && input?.action !== "import") return { status: 400, body: { error: "Invalid action." } };
 
