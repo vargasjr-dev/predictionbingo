@@ -29,16 +29,22 @@ If Vercel uses a separate runtime role, grant it these privileges after initiali
 ```sql
 GRANT USAGE ON SCHEMA bingo TO bingo_app;
 GRANT SELECT, INSERT, DELETE ON bingo.service_accounts TO bingo_app;
-GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions TO bingo_app;
+GRANT SELECT, INSERT, UPDATE ON bingo.boards, bingo.predictions, bingo.season_locks TO bingo_app;
 GRANT SELECT ON bingo.public_boards TO bingo_app;
 GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_verified, image, created_at, updated_at),
   UPDATE (name, email, email_verified, image, updated_at) ON bingo.users TO bingo_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;
 ```
 
-Signed-in players can find linked boards and scores under **Profile → My boards**. During the submission window, the home page and profile open the same board as the service API for that account and season. The server checks ownership from the Better Auth session on each save. Anonymous password boards stay separate. Closed boards offer Twitter and Copy link. The Twitter draft rounds the score down. Both actions use `/share/<id>`, which serves large-image metadata regardless of user agent. Browsers proceed to the interactive board via JavaScript or a fallback link. The card and the share dialog use the same PNG with the exact score. Twitter controls preview rendering and caching. Web intents cannot attach a local file.
+Signed-in players can find linked boards and scores under **Profile → My boards**. During the submission window, the home page and profile open the same board as the service API for that account and season. The server checks ownership from the Better Auth session on each save. Anonymous password boards stay separate. Closed and fully filled boards offer Twitter and Copy link. Ungraded boards invite others to play. Graded boards round the tweet score down while retaining the exact score in the PNG.
 
-Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits run from December 26 of the prior year through January 20 inclusive, in UTC.
+### Checking a share preview
+
+Open Share to check the draft and public card before posting. Both sharing options use the same link. The page at `/share/<id>?v=…` serves large-image metadata to every client. Browsers continue to the interactive board. A change to card content gives the page and PNG fresh URLs. Links always show the live board.
+
+Expand the status below the image to troubleshoot. It checks the public page without credentials, verifies the card type, title and image URLs, and checks that the PNG loads at 1600 × 800. This does not test access from X’s own network. Paste the copied URL in a fresh X composer to see what X renders. Web intents cannot attach files. If necessary, use the PNG download inside the status section and attach the file as a photo.
+
+Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits open December 26 of the prior year. Under **Admin → Board lock date**, choose a board year and save its last editable UTC day. The default is January 11 for 2027 and January 20 for other seasons. Overrides are stored in `bingo.season_locks` and can run through December 25 before the next season opens. The server checks the date on every write. The browser refreshes it every minute.
 
 ## Service accounts
 
@@ -84,7 +90,7 @@ Invalid input returns 400, missing or invalid credentials 401, insufficient admi
 
 ### Write predictions
 
-The server selects the owner from the key and the season from the UTC submission window. The 2027 window opens on December 26, 2026 and closes at the start of January 21, 2027. These dates roll forward each season. Even keys owned by admins cannot choose another user or season.
+The server selects the owner from the key and the season from the UTC submission window. By default the 2027 window opens December 26, 2026 and closes at 00:00 UTC January 12, 2027. See the board year on the home page for the configured last editable day. Even keys owned by admins cannot choose another user or season.
 
 Positions run from 0 (top left) to 24 (bottom right). PUT requires `text` (1–5000 characters after trimming) and accepts optional public `notes` (up to 5000 characters after trimming). Null or blank notes clear the field. Omitted notes are preserved for identical text and cleared on replacement or deletion. Notes alone never change a grade.
 

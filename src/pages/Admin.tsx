@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SeasonSettings } from "@/components/SeasonSettings";
 import { LoginForm } from "@/components/LoginForm";
 import { post, useAccount } from "@/hooks/use-account";
 import { Link } from "react-router-dom";
@@ -79,8 +80,9 @@ function AdminPanel({ account, checking, isError, checkAccess }: {
         </div>
         <header>
           <p className="text-sm font-mono uppercase tracking-widest text-primary">Administration</p>
-          <h1 className="mt-2 text-3xl font-bold">Recover boards</h1>
+          <h1 className="mt-2 text-3xl font-bold">Board management</h1>
         </header>
+        {account?.isAdmin && <SeasonSettings />}
         {error && <p role="alert" className="text-red-300">{error}</p>}
         {checking ? (
           <p role="status">Checking access…</p>
@@ -103,6 +105,7 @@ function AdminPanel({ account, checking, isError, checkAccess }: {
           </section>
         ) : (
           <form onSubmit={submit} className="rounded-xl border bg-card p-6 space-y-5">
+            <h2 className="text-lg font-semibold">Recover boards</h2>
             {boards.length ? (
               <>
                 <h2 className="text-lg font-semibold">Review {boards.length} boards</h2>

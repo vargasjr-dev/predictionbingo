@@ -1,9 +1,13 @@
 import { createElement as h } from "react";
-import { boardImagePath, boardSharePath, getCorrectCount } from "../src/lib/board-share.js";
+import { boardImagePath, boardSharePath, getCorrectCount, hasGrades } from "../src/lib/board-share.js";
 import type { BingoBoard, BingoPrediction } from "../src/types/bingo.js";
 
+function scoreLabel(board: BingoBoard) {
+  return hasGrades(board) ? ` • ${getCorrectCount(board.predictions ?? [])}/25` : "";
+}
+
 function title(board: BingoBoard) {
-  return `${board.name}’s ${board.year} Prediction Bingo • ${getCorrectCount(board.predictions ?? [])}/25`;
+  return `${board.name}’s ${board.year} Prediction Bingo${scoreLabel(board)}`;
 }
 
 function escapeHtml(value: string) {
@@ -11,10 +15,11 @@ function escapeHtml(value: string) {
 }
 
 export function cardHtml(board: BingoBoard, origin: string) {
+  const description = hasGrades(board) ? "See the predictions and how they scored." : "Explore the predictions and make your own board.";
   const heading = escapeHtml(title(board));
   const boardUrl = escapeHtml("/board/" + encodeURIComponent(board.id));
-  const shareUrl = escapeHtml(origin + boardSharePath(board.id));
-  const image = escapeHtml(origin + boardImagePath(board.id));
+  const shareUrl = escapeHtml(origin + boardSharePath(board));
+  const image = escapeHtml(origin + boardImagePath(board));
   return `<!doctype html><html lang="en"><head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,7 +27,7 @@ export function cardHtml(board: BingoBoard, origin: string) {
     <meta property="og:type" content="website">
     <meta property="og:url" content="${shareUrl}">
     <meta property="og:title" content="${heading}">
-    <meta property="og:description" content="See all 25 predictions and how they scored.">
+    <meta property="og:description" content="${description}">
     <meta property="og:image" content="${image}">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1600">
@@ -30,7 +35,7 @@ export function cardHtml(board: BingoBoard, origin: string) {
     <meta property="og:image:alt" content="${heading}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${heading}">
-    <meta name="twitter:description" content="See all 25 predictions and how they scored.">
+    <meta name="twitter:description" content="${description}">
     <meta name="twitter:image" content="${image}">
     <meta name="twitter:image:alt" content="${heading}">
   </head><body>
@@ -74,7 +79,7 @@ export async function cardPng(board: BingoBoard) {
   } },
     h("div", { style: { fontSize: 34, maxWidth: 920, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
       `${board.name}’s ${board.year} predictions`),
-    h("div", { style: { fontSize: 30, color: "#ffb52e" } }, `Prediction Bingo • ${getCorrectCount(predictions)}/25`),
+    h("div", { style: { fontSize: 30, color: "#ffb52e" } }, `Prediction Bingo${scoreLabel(board)}`),
   );
   const card = h("div", { style: {
     display: "flex", flexDirection: "column", width: "100%", height: "100%", boxSizing: "border-box",

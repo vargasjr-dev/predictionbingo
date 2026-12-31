@@ -9,7 +9,7 @@ import { currentSeason, isOpen } from "../src/lib/season.js";
 
 const db = new PGlite();
 const sql = async <Row>(parts: TemplateStringsArray, ...args: unknown[]) => (await db.sql<Row>(parts, ...args)).rows;
-const call = (payload: unknown, when = "2027-01-15") => boards(sql, payload, Date.parse(when));
+const call = (payload: unknown, when = "2027-01-08") => boards(sql, payload, Date.parse(when));
 const create = { action: "create", name: "Player", year: 2027, email: "owner@example.org", password: "a private phrase" };
 
 async function createSession() {
@@ -29,8 +29,8 @@ after(() => db.close());
 
 test("creation and edits respect the UTC submission window", async () => {
   assert.equal(currentSeason(Date.parse("2026-12-26")), 2027);
-  assert.equal(isOpen(2027, Date.parse("2027-01-20T23:59:59Z")), true);
-  for (const day of ["2026-12-25", "2027-01-21"]) {
+  assert.equal(isOpen(2027, Date.parse("2027-01-11T23:59:59Z")), true);
+  for (const day of ["2026-12-25", "2027-01-12"]) {
     assert.equal((await call(create, day)).status, 403);
   }
   assert.equal((await call({ ...create, password: "short" })).status, 400);
@@ -56,7 +56,7 @@ test("writes require the correct board session and reject expired or superseded 
   const change = { action: "prediction", id, token, predictionId: await firstCell(id), text: "New prediction" };
   assert.equal((await call({ ...change, token: other.token })).status, 403);
   assert.equal((await call({ ...change, predictionId: await firstCell(other.id) })).status, 403);
-  assert.equal((await call(change, "2027-01-21")).status, 403);
+  assert.equal((await call(change, "2027-01-12")).status, 403);
   assert.equal((await call(change)).status, 200);
   assert.equal((await getBoard(id)).predictions[0].text, change.text);
   await sql`UPDATE bingo.predictions SET is_correct = true, rationale = 'Confirmed',
@@ -126,7 +126,7 @@ test("signed-in owners can resume, list and edit only their own open boards", as
   const [alice, bob] = await sql<{ id: string }>`
     INSERT INTO bingo.users (name,email) VALUES ('Alice','alice@example.org'), ('Bob','bob@example.org') RETURNING id`;
   const open = Date.UTC(2026, 11, 30);
-  const closed = Date.UTC(2027, 0, 21);
+  const closed = Date.UTC(2027, 0, 12);
   const start = { action: "start" };
   const mine = { action: "mine" };
   for (const action of [start, mine]) {
@@ -159,4 +159,24 @@ test("signed-in owners can resume, list and edit only their own open boards", as
     { id: old.id, name: "Prior", year: 2026, score: 0.5 },
   ]);
   assert.deepEqual((await boards(sql, mine, open, bob.id)).body, []);
+});
+
+test("only admins can change a single year's inclusive UTC lock date", async () => {
+  const { recover } = await import("../server/recovery.js");
+  const [admin, user] = await sql<{ id: string }>`
+    INSERT INTO bingo.users (name, is_admin, email) VALUES ('Admin', true, 'a@demo.test'), ('Player', false, 'p@demo.test') RETURNING id`;
+  const save = { action: "setLockDate", year: 2027, lockDate: "2027-02-05" };
+  assert.equal((await recover(sql, null, save)).status, 401);
+  assert.equal((await recover(sql, user.id, save)).status, 403);
+  for (const lockDate of ["2027-02-29", "2026-12-25", "2027-12-26", "invalid"]) {
+    assert.equal((await recover(sql, admin.id, { ...save, lockDate })).status, 400);
+  }
+  assert.equal((await recover(sql, admin.id, save)).status, 200);
+  assert.deepEqual((await call({ action: "lockDates" })).body, { 2027: save.lockDate });
+  const start = (date: string) => boards(sql, { action: "start" }, Date.parse(date), user.id);
+  assert.equal((await start("2027-02-05T23:59:59.999Z")).status, 200);
+  assert.equal((await start("2027-02-06")).status, 403);
+  assert.equal((await start("2028-01-21")).status, 403);
+  assert.equal((await recover(sql, admin.id, { ...save, lockDate: "2026-12-31" })).status, 200);
+  assert.equal((await start("2027-01-01")).status, 403);
 });

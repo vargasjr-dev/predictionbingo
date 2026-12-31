@@ -18,7 +18,7 @@ const board: BingoBoard = {
 const origin = "https://bingo.vargasjr.dev";
 
 test("Twitter draft rounds down and includes one public board link", () => {
-  const link = origin + boardSharePath(id);
+  const link = origin + boardSharePath(board);
   const intent = new URL(twitterIntent(board, link));
   assert.equal(intent.origin + intent.pathname, "https://twitter.com/intent/tweet");
   assert.equal(intent.searchParams.get("text"), tweetText(board));
@@ -32,20 +32,20 @@ test("share and PNG routes precede the SPA fallback for every user agent", () =>
     { source: "/share/:id", destination: "/api/boards?id=:id" },
     { source: "/cards/:id.png", destination: "/api/boards?id=:id&image=1" },
   ]);
-  assert.equal(boardSharePath(id), `/share/${id}`);
-  assert.equal(boardImagePath(id), `/cards/${id}.png`);
+  assert.ok(boardSharePath(board).startsWith(`/share/${id}?v=`));
+  assert.ok(boardImagePath(board).startsWith(`/cards/${id}.png?v=`));
 });
 
 test("board cards escape names and preserve the fractional score", () => {
   const html = cardHtml(board, origin);
   assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
-  assert.ok(html.includes(`name="twitter:image" content="${origin}/cards/${id}.png"`));
+  assert.ok(html.includes(`name="twitter:image" content="${origin}${boardImagePath(board)}"`));
   assert.ok(html.includes("10.5/25"));
   assert.ok(html.includes('Vargas &lt;script&gt;&quot;&amp;'));
   assert.equal(html.match(/<script>/g)?.length, 1);
   assert.ok(html.includes(`href="/board/${id}"`));
-  assert.ok(html.includes(`property="og:url" content="${origin}${boardSharePath(id)}"`));
-  assert.ok(html.includes(`property="og:image" content="${origin}${boardImagePath(id)}"`));
+  assert.ok(html.includes(`property="og:url" content="${origin}${boardSharePath(board)}"`));
+  assert.ok(html.includes(`property="og:image" content="${origin}${boardImagePath(board)}"`));
   assert.ok(!html.includes("Evidence"));
 });
 
@@ -65,4 +65,17 @@ test("the board image is a landscape PNG for the Twitter card", async () => {
     const expected = score === 1 ? "16444a" : score === 0.5 ? "f3cf48" : "802535";
     assert.equal(pixels.subarray(offset, offset + 3).toString("hex"), expected, `cell ${position + 1}`);
   }
+});
+
+test("ungraded boards invite predictions without claiming a score, and edits refresh both URLs", () => {
+  const fresh: BingoBoard = { ...board, year: 2027, predictions: board.predictions!.map(p =>
+    ({ ...p, score: 0, is_correct: false, rationale: null })) };
+  assert.match(tweetText(fresh), /2027/);
+  assert.doesNotMatch(tweetText(fresh) + cardHtml(fresh, origin), /\/25|how they scored/);
+  const edited = structuredClone(fresh);
+  edited.predictions![0].text = "Updated";
+  assert.notEqual(boardSharePath(fresh), boardSharePath(edited));
+  assert.notEqual(boardImagePath(fresh), boardImagePath(edited));
+  edited.predictions![0].rationale = "Miss";
+  assert.match(tweetText(edited), /0\/25/);
 });

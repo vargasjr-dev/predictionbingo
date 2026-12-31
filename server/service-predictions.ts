@@ -1,6 +1,7 @@
 import { predictionNotes } from "./prediction-notes.js";
 import { z } from "zod";
 import type { BingoPrediction } from "../src/types/bingo.js";
+import { readLockDates } from "./lock-dates.js";
 import { currentSeason, isOpen } from "../src/lib/season.js";
 import type { ServiceRequest } from "./service-boards.js";
 import type { Sql } from "./sql.js";
@@ -13,7 +14,7 @@ export async function writePrediction(
   sql: Sql, account: { id: string; ownerId: string }, req: ServiceRequest, now: number
 ) {
   const year = currentSeason(now);
-  if (year < 2027 || !isOpen(year, now)) {
+  if (year < 2027 || !isOpen(year, now, await readLockDates(sql))) {
     return { status: 403, body: { error: "Predictions are closed." } };
   }
   const parsed = params.safeParse(req.query);

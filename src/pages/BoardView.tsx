@@ -1,8 +1,9 @@
+import { useSeason } from "@/hooks/use-season";
 import { useAccount } from "@/hooks/use-account";
 import { useMyBoards } from "@/hooks/use-my-boards";
 import { BoardInvitation } from "@/components/BoardInvitation";
 import { ShareBoard } from "@/components/ShareBoard";
-import { isOpen } from "@/lib/season.js";
+
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { Lock, Unlock, Eye, Edit, ArrowLeft, Grid3X3 } from "lucide-react";
 import { BingoGrid } from "@/components/BingoGrid";
 
 const BoardView = () => {
+  const { isOpen } = useSeason();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const account = useAccount();
@@ -122,11 +124,11 @@ const BoardView = () => {
               <span className="font-mono font-bold">{correctCount}/25 correct</span>
             </div>
           </div>
-          <div className="mt-4 flex justify-center">
+          <div className="mt-4 flex flex-wrap gap-2 justify-center">
             {isOpen(board.year) && owner && (
               <Button onClick={() => navigate(`/board/${board.id}/edit`)}><Edit />Edit this board</Button>
             )}
-            {!isOpen(board.year) && <ShareBoard board={board} />}
+            {(!isOpen(board.year) || filledCount === 25) && <ShareBoard board={board} />}
           </div>
         </header>
 

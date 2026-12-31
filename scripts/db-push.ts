@@ -23,6 +23,14 @@ export async function pushDatabase(db: Parameters<typeof pushSchema>[1]) {
       throw new Error("Refusing destructive schema push. Review the schema diff.");
     }
     await plan.apply();
+    // Follow the existing runtime role's board write privileges on split-role deployments.
+    await tx.execute(sql`DO $$ BEGIN
+      IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'bingo_app') THEN
+        IF has_table_privilege('bingo_app', 'bingo.boards', 'UPDATE') THEN
+          GRANT SELECT, INSERT, UPDATE ON bingo.season_locks TO bingo_app;
+        END IF;
+      END IF;
+    END $$`);
     // Drizzle push skips changed view definitions. Replace in place to retain grants.
     const { query } = getViewConfig(schema.publicBoards);
     if (!query) throw new Error("Missing public board view definition.");
