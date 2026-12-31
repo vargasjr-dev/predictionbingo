@@ -29,7 +29,7 @@ export function ShareBoard({ board }: { board: BingoBoard }) {
             {tweetText(board)}{" "}
             <span className="text-sky-300 [overflow-wrap:anywhere]">{link}</span>
           </p>
-          <CardPreview key={link} board={board} link={link} />
+          <CardPreview key={link} board={board} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Button asChild>

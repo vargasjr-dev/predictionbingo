@@ -58,9 +58,19 @@ test("the board image is a landscape PNG for the Twitter card", async () => {
 
   // Sample inside each tile away from its border, label and grade symbol.
   const pixels = await sharp(png).removeAlpha().raw().toBuffer();
+  // Leave background around the 1.91:1 crop and behind X’s lower title.
+  for (let y = 0; y < 800; y++) {
+    for (let x = 0; x < 1600; x++) {
+      if (x >= 64 && x < 1536 && y >= 24 && y < 656) continue;
+      const offset = (y * 1600 + x) * 3;
+      if (pixels[offset] > 60 || pixels[offset + 1] > 35 || pixels[offset + 2] > 75) {
+        assert.fail(`Card content outside grid at ${x},${y}`);
+      }
+    }
+  }
   for (const { position, score } of board.predictions!) {
-    const x = 51 + (position % 5) * 312;
-    const y = 118 + Math.floor(position / 5) * 137;
+    const x = 84 + (position % 5) * 296;
+    const y = 40 + Math.floor(position / 5) * 128;
     const offset = (y * 1600 + x) * 3;
     const expected = score === 1 ? "16444a" : score === 0.5 ? "f3cf48" : "802535";
     assert.equal(pixels.subarray(offset, offset + 3).toString("hex"), expected, `cell ${position + 1}`);
