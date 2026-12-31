@@ -173,7 +173,6 @@ function MyBoards() {
             <div key={board.id} className="flex items-center gap-3 px-4">
               <Link to={`/board/${board.id}`} className="flex flex-1 min-w-0 items-center gap-3 py-4 hover:text-primary">
                 <strong>{board.year}</strong>
-                <span className="truncate text-sm text-muted-foreground">{board.name}</span>
                 <span className="ml-auto shrink-0 font-mono text-sm">{board.score}/25</span>
               </Link>
               {isOpen(board.year) && <Button size="sm" asChild><Link to={`/board/${board.id}/edit`}>Edit</Link></Button>}

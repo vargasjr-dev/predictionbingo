@@ -55,7 +55,7 @@ test("Better Auth sessions need a manual grant, honor revocation and support sig
   auth = (await sessionUser(cookie)).id;
   assert.deepEqual((await recover(sql, auth, { action: "status" })).body, { userId: auth, isAdmin: false });
   await assert.rejects(db.exec("UPDATE bingo.users SET is_admin = true"), { code: "42501" });
-  for (const action of ["preview", "import"]) {
+  for (const action of ["preview", "import", "users", "userBoards"]) {
     assert.equal((await recover(sql, null, { action })).status, 401);
     assert.equal((await recover(sql, auth, { action })).status, 403);
   }
@@ -93,7 +93,7 @@ test("preview writes nothing, imports link users safely and a repeat skips exist
   assert.deepEqual(await sql`SELECT id FROM bingo.boards`, []);
   const upload = () => recover(sql, auth, { action: "import", csv: file });
   const { body } = await upload();
-  assert.ok("users" in body);
+  assert.ok("imported" in body);
   assert.equal(body.users, 3);
   assert.equal(body.imported, 5);
   assert.equal(body.cells, 125);
@@ -145,4 +145,25 @@ test("both production domains accept local auth requests and reject unrelated or
     }));
     assert.equal(rejected.status, 403);
   }
+});
+
+test("admin directory includes empty accounts and only returns the selected user's scored boards", async () => {
+  const [empty] = await sql<{id: string}>`INSERT INTO bingo.users (name, email)
+    VALUES ('Empty', 'empty@example.org') RETURNING id`;
+  const { body } = await recover(sql, auth, { action: "users" });
+  assert.ok("users" in body && Array.isArray(body.users));
+  assert.ok(body.users.some(u => u.id === empty.id && u.boardCount === 0));
+  const detail = (id: string) => recover(sql, auth, { action: "userBoards", id });
+  assert.equal((await detail("bad")).status, 400);
+  assert.equal((await detail(randomUUID())).status, 404);
+  assert.deepEqual((await detail(empty.id)).body, {
+    user: { id: empty.id, name: "Empty", email: "empty@example.org" }, boards: [],
+  });
+  const owner = body.users.find(u => u.boardCount === 2);
+  assert.ok(owner);
+  const result = await detail(owner.id);
+  assert.ok("user" in result.body && result.body.user);
+  const expected = await sql<{ id: string }>`SELECT id FROM bingo.boards WHERE user_id = ${owner.id}`;
+  assert.deepEqual(result.body.boards.map(b => b.id).sort(), expected.map(b => b.id).sort());
+  assert.ok(result.body.boards.every(b => b.score === 1));
 });

@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { post, useAccount } from "./use-account";
-
-type Summary = { id: string; name: string; year: number; score: number };
+import type { BoardSummary } from "@/types/bingo";
 
 export function useMyBoards() {
   const { data: account } = useAccount();
-  return useQuery<Summary[]>({
+  return useQuery<BoardSummary[]>({
     queryKey: ["my-boards", account?.userId],
     enabled: !!account,
     gcTime: 0,

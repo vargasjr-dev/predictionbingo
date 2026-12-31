@@ -1,3 +1,4 @@
+import { userBoards } from "./user-boards.js";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Sql } from "./sql.js";
 import type { BingoBoard } from "../src/types/bingo.js";
@@ -57,12 +58,7 @@ export async function boards(sql: Sql, input: unknown, now = Date.now(), userId?
 
   if (data.action === "mine") {
     if (!userId) return denied;
-    return ok(await sql<{ id: string; name: string; year: number; score: number }>`
-      SELECT b.id, b.name, b.year,
-        sum(CASE WHEN p.is_correct THEN 1 WHEN p.half_credit THEN 0.5 ELSE 0 END)::float8 AS score
-      FROM bingo.boards b LEFT JOIN bingo.predictions p ON p.board_id = b.id
-      WHERE b.user_id = ${userId}
-      GROUP BY b.id ORDER BY b.year DESC, b.created_at DESC`);
+    return ok(await userBoards(sql, userId));
   }
   const dates = await readLockDates(sql);
   if (data.action === "lockDates") return ok(dates);

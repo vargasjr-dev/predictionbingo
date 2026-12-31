@@ -9,6 +9,7 @@ import BoardView from "./pages/BoardView";
 import BoardEdit from "./pages/BoardEdit";
 import Rules from "./pages/Rules";
 import Admin from "./pages/Admin";
+import AdminUsers from "./pages/AdminUsers";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/rules" element={<Rules />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/users/:id?" element={<AdminUsers />} />
           <Route path="/board/:id" element={<BoardView />} />
           <Route path="/board/:id/edit" element={<BoardEdit />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

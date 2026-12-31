@@ -3,7 +3,7 @@ import { SeasonSettings } from "@/components/SeasonSettings";
 import { LoginForm } from "@/components/LoginForm";
 import { post, useAccount } from "@/hooks/use-account";
 import { Link } from "react-router-dom";
-import { ArrowLeft, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,10 +73,11 @@ function AdminPanel({ account, checking, isError, checkAccess }: {
   return (
     <main className="min-h-screen bg-gradient-hero px-5 pb-12 pt-4 sm:pt-6">
       <div className="mx-auto max-w-2xl space-y-8">
-        <div className="h-10 flex items-center">
+        <div className="h-10 flex items-center justify-between">
           <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary">
             <ArrowLeft size={16} /> Prediction Bingo
           </Link>
+          {account?.isAdmin && <Button variant="outline" asChild><Link to="/admin/users"><Users />Users</Link></Button>}
         </div>
         <header>
           <p className="text-sm font-mono uppercase tracking-widest text-primary">Administration</p>

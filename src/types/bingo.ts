@@ -25,3 +25,6 @@ export interface BingoBoardFormData {
   email?: string;
   password: string;
 }
+
+export type BoardSummary = { id: string; name: string; year: number; score: number };
+export type DirectoryUser = { id: string; name: string; email: string | null };
