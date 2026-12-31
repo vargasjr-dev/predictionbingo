@@ -364,7 +364,7 @@ const BoardEdit = () => {
           </div>
           
           <div className="flex items-center gap-2 sm:gap-4">
-            {filledCount === 25 && savingCells.size === 0 && (
+            {owner && filledCount === 25 && savingCells.size === 0 && (
               <ShareBoard board={{ ...board, predictions }} />
             )}
             {isAuthenticated && <Button
