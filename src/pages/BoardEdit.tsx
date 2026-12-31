@@ -51,7 +51,8 @@ const BoardEdit = () => {
   
   // Celebration state
   const [showCelebration, setShowCelebration] = useState(false);
-  const hasShownCelebration = useRef(false);
+  // Inline edits update predictions before saving. Count only confirmed cells until first completion.
+  const savedCells = useRef<Set<string> | null>(null);
   
   const isMobile = useIsMobile();
   const [dialogEditIndex, setDialogEditIndex] = useState<number | null>(null);
@@ -62,6 +63,7 @@ const BoardEdit = () => {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setShowCelebration(false);
     setIsAuthenticated(false);
     const loadBoard = async () => {
       if (!id) return;
@@ -70,7 +72,10 @@ const BoardEdit = () => {
       if (cancelled) return;
       setBoard(loadedBoard);
       if (loadedBoard) {
-        setPredictions(loadedBoard.predictions || []);
+        const cells = loadedBoard.predictions ?? [];
+        setPredictions(cells);
+        const filled = new Set(cells.filter(p => p.text.trim()).map(p => p.id));
+        savedCells.current = filled.size === 25 ? null : filled;
         
         // Initialize settings with current values
         setNewName(loadedBoard.name);
@@ -82,7 +87,7 @@ const BoardEdit = () => {
     };
 
     loadBoard();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; savedCells.current = null; };
   }, [id]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
@@ -111,6 +116,7 @@ const BoardEdit = () => {
     setSavingCells(prev => new Set(prev).add(index));
     setEditingIndex(null);
 
+    const filled = savedCells.current;
     const success = await updatePrediction(id, prediction.id, text, notes);
     setSavingCells(prev => {
       const next = new Set(prev);
@@ -128,9 +134,13 @@ const BoardEdit = () => {
     }
 
     setPredictions(prev => prev.map((p, i) => i === index ? { ...p, text, notes } : p));
-    if (predictions.every((p, i) => (i === index ? text : p.text).trim()) && !hasShownCelebration.current) {
-      hasShownCelebration.current = true;
-      setTimeout(() => setShowCelebration(true), 300);
+    if (filled && filled === savedCells.current) {
+      if (text.trim()) filled.add(prediction.id);
+      else filled.delete(prediction.id);
+      if (filled.size === 25) {
+        savedCells.current = null;
+        setShowCelebration(true);
+      }
     }
     return true;
   };
