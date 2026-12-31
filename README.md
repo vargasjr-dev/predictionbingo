@@ -36,13 +36,13 @@ GRANT SELECT, INSERT (id, name, email, import_email, legacy_board_id, email_veri
 GRANT SELECT, INSERT, UPDATE, DELETE ON bingo.sessions, bingo.accounts, bingo.verifications TO bingo_app;
 ```
 
-Signed-in players can find linked boards and scores under **Profile → My boards**. During the submission window, the home page and profile open the same board as the service API for that account and season. The server checks ownership from the Better Auth session on each save. Anonymous password boards stay separate. Closed and fully filled boards offer Twitter and Copy link. Ungraded boards invite others to play. Graded boards round the tweet score down while retaining the exact score in the PNG.
+Signed-in players can find linked boards and scores under **Profile → My boards**. During the submission window, the home page and profile open the same board as the service API for that account and season. The server checks ownership from the Better Auth session on each save. Anonymous password boards stay separate. Closed and fully filled boards offer Twitter and Copy link. Ungraded boards invite others to play. Graded boards round the tweet score down while retaining the exact score in the link metadata.
 
 ### Checking a share preview
 
 Open Share to check the draft and public card before posting. Both sharing options use the same link. The page at `/share/<id>?v=…` serves large-image metadata to every client. Browsers continue to the interactive board. A change to card content gives the page and PNG fresh URLs. Links always show the live board.
 
-Expand the status below the image to troubleshoot. It checks the public page without credentials, verifies the card type, title and image URLs, and checks that the PNG loads at 1600 × 800. This does not test access from X’s own network. Paste the copied URL in a fresh X composer to see what X renders. Web intents cannot attach files. If necessary, use the PNG download inside the status section and attach the file as a photo.
+Select the image to view or save the full-size PNG. The grid leaves space for the side crop and the title that X places along the bottom. X controls the final rendering. Paste the copied URL into a fresh draft to preview it or attach the saved PNG as a photo.
 
 Public reads use a view that omits email, password hashes and session data. New passwords require 8–256 characters and use salted scrypt. Unlocking returns the owner's email and a random edit token kept in tab memory. Only the token digest is stored in Postgres. An unlock replaces the previous session. A password change rotates its token. Sessions last two hours and refreshing requires unlocking again. Each board permits ten unlock attempts per five minutes. Creation and edits open December 26 of the prior year. Under **Admin → Board lock date**, choose a board year and save its last editable UTC day. The default is January 11 for 2027 and January 20 for other seasons. Overrides are stored in `bingo.season_locks` and can run through December 25 before the next season opens. The server checks the date on every write. The browser refreshes it every minute.
 

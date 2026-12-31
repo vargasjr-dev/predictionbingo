@@ -21,7 +21,8 @@ export function twitterIntent(board: BingoBoard, url: string) {
 // don't capture cell edits or grades. Old shared links still show the live board.
 function cardVersion(board: BingoBoard) {
   const cells = board.predictions?.map(p => [p.position, p.text, p.score, !!p.rationale]);
-  const content = JSON.stringify([board.name, board.year, cells]);
+  const layoutVersion = 2;
+  const content = JSON.stringify([layoutVersion, board.name, board.year, cells]);
   let hash = 0;
   for (let i = 0; i < content.length; i++) hash = Math.imul(31, hash) + content.charCodeAt(i) | 0;
   return (hash >>> 0).toString(36);

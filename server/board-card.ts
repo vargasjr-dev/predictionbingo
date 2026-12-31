@@ -55,35 +55,28 @@ function tile(cell: BingoPrediction) {
   const [backgroundColor, border, symbol] = grade(cell);
   // Use the space above and below short predictions without cropping longer ones.
   const text = Array.from(cell.text || "—").slice(0, 120).join("");
-  const fontSize = text.length <= 28 ? 30 : text.length <= 46 ? 24 : 21;
+  const fontSize = text.length <= 28 ? 28 : text.length <= 46 ? 23 : 21;
   const icon = symbol === "✓"
     ? h("svg", { width: 26, height: 26, viewBox: "0 0 24 24" },
         h("path", { d: "M4 12l5 5L20 6", stroke: "white", strokeWidth: 2.5, fill: "none" }))
     : symbol && h("div", { style: { fontSize: 24 } }, symbol);
   return h("div", { key: cell.position, style: {
     display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center",
-    boxSizing: "border-box", width: 304, height: 129, borderRadius: 14, backgroundColor,
+    boxSizing: "border-box", width: 288, height: 120, borderRadius: 14, backgroundColor,
     border: "2px solid " + border, color: cell.score === 0.5 ? "#382a06" : "white", padding: 8,
   } }, icon, h("div", {
-    style: { fontSize, textAlign: "center", lineClamp: fontSize === 30 ? 2 : 3, wordBreak: "break-word" },
+    style: { fontSize, lineHeight: 1.15, textAlign: "center", lineClamp: fontSize === 28 ? 2 : 3, wordBreak: "break-word" },
   }, text));
 }
 
-// A 2:1 layout keeps the whole grid within Twitter's large-image crop.
+// X crops a 1600×800 image to about 1.91:1 (36px off each side) and
+// overlays its title at the bottom. Keep all five rows above that label.
 export async function cardPng(board: BingoBoard) {
   const { ImageResponse } = await import("@vercel/og");
   const predictions = board.predictions ?? [];
-  const header = h("div", { style: {
-    display: "flex", alignItems: "center", justifyContent: "space-between",
-    boxSizing: "border-box", height: 72, padding: "0 10px 16px",
-  } },
-    h("div", { style: { fontSize: 34, maxWidth: 920, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
-      `${board.name}’s ${board.year} predictions`),
-    h("div", { style: { fontSize: 30, color: "#ffb52e" } }, `Prediction Bingo${scoreLabel(board)}`),
-  );
   const card = h("div", { style: {
     display: "flex", flexDirection: "column", width: "100%", height: "100%", boxSizing: "border-box",
-    padding: 24, color: "white", backgroundImage: "linear-gradient(130deg,#13152e,#371c42,#12142b)",
-  } }, header, h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, predictions.map(tile)));
+    padding: "24px 64px 144px", color: "white", backgroundImage: "linear-gradient(130deg,#13152e,#371c42,#12142b)",
+  } }, h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, predictions.map(tile)));
   return Buffer.from(await new ImageResponse(card, { width: 1600, height: 800 }).arrayBuffer());
 }
